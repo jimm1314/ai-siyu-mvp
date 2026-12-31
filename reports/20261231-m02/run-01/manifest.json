@@ -1,0 +1,33 @@
+{
+  "build": "20261231-m02",
+  "run": "run-01",
+  "commit": "61b2d92",
+  "commit_note": "本轮 M02 改动在工作区（提交前记录），基于 61b2d92",
+  "test_clock": "2026-12-31T14:09:27+00:00",
+  "env": {
+    "APP_ENV": "local",
+    "MODEL_PROVIDER": "mock",
+    "PAYMENT_PROVIDER": "mock",
+    "PUBLISH_MODE": "export",
+    "ALLOW_EXTERNAL_SEND": "false",
+    "host_ports": {
+      "API_PORT": 8100,
+      "WEB_PORT": 3100,
+      "DB_PORT": 55434
+    }
+  },
+  "runtime": {
+    "python": "3.12.13",
+    "pypdf": "7.4.2",
+    "docker": "29.9.2",
+    "compose": "v5.6.1"
+  },
+  "inputs": {
+    "fixtures": [
+      "tests/fixtures/sample_a.pdf",
+      "tests/fixtures/sample_d.pdf"
+    ],
+    "migration": "0002_m02_catalog"
+  },
+  "generated_at": "2026-12-31T14:09:27+00:00"
+}

@@ -4,6 +4,7 @@
 
 ### Added
 
+- M02 商品版本：资料上传（multipart）、PDF 文本解析与页码、同文件去重与存储复用、来源页证据、授权拦截（`sales_not_granted` / `rights_expired` / `evidence_missing`）、商品与版本递增、版本锁定、版本预览；迁移 `0002_m02_catalog`；测试 57 passed。
 - M01 基础服务：FastAPI 应用与 `/health/live`、`/health/ready`（数据库、迁移版本、私有目录、worker 心跳分开展示）。
 - 身份与角色：5 个业务角色权限矩阵（`packages/domain`），`/api/v1/me`、`/api/v1/users`、`PATCH /api/v1/users/{id}/role`、`/api/v1/audit-logs`。
 - 写请求幂等（`Idempotency-Key`：同键同参回放原结果、同键异参 409、缺键 422）与乐观锁版本冲突 409。

@@ -1,0 +1,114 @@
+[
+  {
+    "case_id": "M02-A01",
+    "name": "样本 A 上传解析",
+    "expected": "parse_status=parsed, page_count=3, missing_pages=[]",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M02-A02",
+    "name": "同一文件同授权去重",
+    "expected": "二次上传返回 200 deduplicated=true，同 asset_id，1 行资产",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_assets.py::test_same_file_same_rights_is_deduplicated"
+  },
+  {
+    "case_id": "M02-A03",
+    "name": "相同文件复用存储、证据分开",
+    "expected": "不同 rights 生成两条资产，object_key/sha256 相同",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_assets.py::test_same_file_different_rights_reuses_storage_but_keeps_separate_evidence"
+  },
+  {
+    "case_id": "M02-A04",
+    "name": "样本 D 缺页标记",
+    "expected": "parse_status=needs_ocr, missing_pages=[2], 第 2 页 is_missing=true",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M02-A05",
+    "name": "T02 样本 B 仅限参考被拦截",
+    "expected": "409 sales_rights_blocked issues=[sales_not_granted]，版本行数 0",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M02-A06",
+    "name": "T02 样本 C 授权到期被拦截",
+    "expected": "409 issues=[rights_expired]，版本行数 0",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_products.py::test_t02_sample_c_expired_rights_blocks_sales_version"
+  },
+  {
+    "case_id": "M02-A07",
+    "name": "缺授权证据被拦截",
+    "expected": "409 issues=[evidence_missing]",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_products.py::test_missing_evidence_blocks_sales_version"
+  },
+  {
+    "case_id": "M02-A08",
+    "name": "上传者声明不能签发销售授权",
+    "expected": "表单传 sales_authorized=true 仍 409",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_products.py::test_uploader_declaration_cannot_grant_sales_rights"
+  },
+  {
+    "case_id": "M02-A09",
+    "name": "版本递增与锁定",
+    "expected": "revision 1→2；lock 200 locked，再次 lock already_locked=true",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_products.py::test_second_version_increments_revision_and_lock_is_idempotent"
+  },
+  {
+    "case_id": "M02-A10",
+    "name": "锁定版本号不符 409",
+    "expected": "revision=99 返回 409 version_conflict",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_products.py::test_lock_with_wrong_revision_returns_409"
+  },
+  {
+    "case_id": "M02-A11",
+    "name": "版本预览返回来源页",
+    "expected": "sources[0].pages=[1,2,3]，第 1 页含“10 分钟复查”",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M02-A12",
+    "name": "旧样本库可升级",
+    "expected": "0001 库执行 0002 迁移成功，种子数据不变",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M02-A13",
+    "name": "容器内测试",
+    "expected": "57 passed（unit 13 + integration 44）",
+    "actual": "57 passed",
+    "status": "pass",
+    "evidence_path": "logs/pytest-container.log"
+  },
+  {
+    "case_id": "M02-A14",
+    "name": "跨工作空间不可见",
+    "expected": "其他空间资产返回 404",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m02_assets.py::test_asset_is_invisible_across_workspaces"
+  }
+]

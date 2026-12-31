@@ -9,11 +9,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from siyu_adapters.storage import LocalPrivateStorage
 from siyu_application.settings import Settings, load_settings
 from siyu_domain.errors import AppError, ErrorCode
 from siyu_persistence.session import create_db_engine, create_session_factory
 
-from .routers import health, identity, users
+from .routers import assets, health, identity, products, users
 from .trace import current_trace_id, new_trace_id, reset_trace_id, set_trace_id
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -30,13 +31,20 @@ STATUS_TO_CODE = {
 }
 
 
-def _error_response(status_code: int, code: str, message: str, retryable: bool, trace_id: str) -> JSONResponse:
+def _error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    retryable: bool,
+    trace_id: str,
+    details: dict | None = None,
+) -> JSONResponse:
+    error: dict = {"code": code, "message": message, "retryable": retryable, "trace_id": trace_id}
+    if details:
+        error["details"] = details
     return JSONResponse(
         status_code=status_code,
-        content={
-            "error": {"code": code, "message": message, "retryable": retryable, "trace_id": trace_id},
-            "trace_id": trace_id,
-        },
+        content={"error": error, "trace_id": trace_id},
     )
 
 
@@ -51,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.storage = LocalPrivateStorage(settings.storage_dir)
     app.state.alembic_ini = settings.alembic_ini or (REPO_ROOT / "alembic.ini")
 
     @app.middleware("http")
@@ -66,7 +75,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
-        return _error_response(exc.status_code, exc.code, exc.message, exc.retryable, current_trace_id())
+        return _error_response(
+            exc.status_code, exc.code, exc.message, exc.retryable, current_trace_id(), exc.details
+        )
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -90,6 +101,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(identity.router)
     app.include_router(users.router)
+    app.include_router(assets.router)
+    app.include_router(products.router)
     return app
 
 
@@ -98,4 +111,4 @@ def create_local_app() -> FastAPI:
     return create_app()
 
 
-__all__ = ["create_app", "create_local_app", "uuid"]
+__all__ = ["create_app", "create_local_app"]

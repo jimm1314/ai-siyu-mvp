@@ -21,7 +21,8 @@ def test_ready_reports_core_components_without_worker(api) -> None:
     assert body["ready"] is True
     assert body["components"]["database"]["status"] == "ok"
     assert body["components"]["migrations"]["status"] == "ok"
-    assert body["components"]["migrations"]["current"] == ["0001_m01_base"]
+    assert body["components"]["migrations"]["current"] == body["components"]["migrations"]["expected"]
+    assert "0002_m02_catalog" in body["components"]["migrations"]["current"]
     assert body["components"]["storage"]["status"] == "ok"
     # worker 心跳单独展示：未启动时是 missing，但不影响核心就绪
     assert body["components"]["worker"]["status"] == "missing"

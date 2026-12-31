@@ -32,3 +32,4 @@ parent: goal-and-requirements
 
 - M01 的 Python 依赖管理采用 uv workspace 还是 requirements（本次实现采用 uv + `pyproject.toml`，待负责人确认）。
 - 真实模型适配器的首选提供方（DSH / Pi / 直接模型）。
+- 分册 10 规划用 PyMuPDF 提取 PDF；M02 因本机下载 PyMuPDF 轮子超时改用 pypdf，接口隔离在 `adapters/siyu_adapters/parser.py`，待负责人确认是否接受。

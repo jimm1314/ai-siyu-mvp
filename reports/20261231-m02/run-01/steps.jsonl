@@ -1,0 +1,9 @@
+{"step_id": "S01", "command": "docker compose run --rm api alembic upgrade head（旧样本库从 0001 升到 0002）", "expected": "alembic current = 0002_m02_catalog (head)", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S02", "command": "docker compose run --rm api python -m app.seed_demo", "expected": "重复导入新增 0，users=5 不变", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S03", "command": "POST /api/v1/assets 样本 A（display_and_sales + 证据 + 有效期）", "expected": "201 parsed，3 页，missing_pages=[]", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S04", "command": "POST /api/v1/assets 样本 B（同文件 reference_only）", "expected": "201，独立资产行，独立证据", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S05", "command": "POST /api/v1/assets 样本 D（第 2 页无文本层）", "expected": "201 needs_ocr，missing_pages=[2]", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S06", "command": "POST /api/v1/products + POST /versions（样本 A + 交付文件）", "expected": "201 revision=1 draft price_fen=1990 CNY", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S07", "command": "POST /versions 使用样本 B（T02 授权拦截）", "expected": "409 sales_rights_blocked，issues=[sales_not_granted]，未生成版本行", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S08", "command": "GET /versions/{id}/preview", "expected": "返回来源 3 页，第 1 页含“25 分钟主任务”", "status": "ok", "evidence_path": "logs/e2e.log"}
+{"step_id": "S09", "command": "docker compose run --rm api pytest -q", "expected": "57 passed", "status": "ok", "evidence_path": "logs/pytest-container.log"}

@@ -18,12 +18,20 @@ class ErrorCode:
 class AppError(Exception):
     """业务异常：携带 HTTP 状态、稳定错误码、可重试标记与说明。"""
 
-    def __init__(self, status_code: int, code: str, message: str, retryable: bool = False):
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        retryable: bool = False,
+        details: dict | None = None,
+    ):
         super().__init__(message)
         self.status_code = status_code
         self.code = code
         self.message = message
         self.retryable = retryable
+        self.details = details or {}
 
 
 def unauthenticated(message: str = "未登录或凭证无效") -> AppError:

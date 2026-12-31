@@ -4,4 +4,27 @@
 
 ### Added
 
-- 初始化仓库：目录骨架、`.gitignore`、`.env.example`、项目协作文档与 PR 模板。
+- M01 基础服务：FastAPI 应用与 `/health/live`、`/health/ready`（数据库、迁移版本、私有目录、worker 心跳分开展示）。
+- 身份与角色：5 个业务角色权限矩阵（`packages/domain`），`/api/v1/me`、`/api/v1/users`、`PATCH /api/v1/users/{id}/role`、`/api/v1/audit-logs`。
+- 写请求幂等（`Idempotency-Key`：同键同参回放原结果、同键异参 409、缺键 422）与乐观锁版本冲突 409。
+- 敏感操作审计日志（操作者、对象、变更前后状态、trace_id）。
+- 独立 worker 进程写 `worker_heartbeats` 心跳。
+- Alembic 迁移 `0001_m01_base` 与固定 UUID 的幂等种子脚本 `python -m app.seed_demo`。
+- Docker Compose（db / api / worker / web）、Dockerfile、`.env.example`、`requirements.txt`。
+- Next.js 工作台首页：展示模拟环境标识、四个健康组件状态与角色表。
+- 测试 36 项（unit 8 + integration 28）；M01 验收证据 `reports/20261231-m01/run-01/`。
+- ThinkRail spec graph：`goal-and-requirements.md`、`ARCHITECTURE.md`。
+
+### Changed
+
+- `.env.example` 补充数据库、存储、端口与心跳阈值配置。
+
+### Removed
+
+- 无。
+
+## 2026-12-31
+
+### Added
+
+- 初始化仓库：目录骨架、`.gitignore`、项目协作文档与 PR 模板。

@@ -1,0 +1,43 @@
+[project]
+name = "ai-siyu-mvp"
+version = "0.1.0"
+description = "AI 备考资料运营平台 MVP：上传、生成、审核、导出、模拟交易与交付"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0.30",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.13",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "packages/domain/siyu_domain",
+    "packages/application/siyu_application",
+    "packages/persistence/siyu_persistence",
+    "adapters/siyu_adapters",
+    "apps/api/app",
+    "apps/worker/worker",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

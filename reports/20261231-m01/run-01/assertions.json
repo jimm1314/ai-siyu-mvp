@@ -1,0 +1,122 @@
+[
+  {
+    "case_id": "M01-A01",
+    "name": "空环境启动：api 健康存活",
+    "expected": "GET /health/live 200",
+    "actual": "200 alive",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A02",
+    "name": "数据库可连接且迁移版本一致",
+    "expected": "components.migrations.current == [0001_m01_base]",
+    "actual": "一致",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A03",
+    "name": "私有目录可写",
+    "expected": "components.storage.status == ok",
+    "actual": "ok (/data/private)",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A04",
+    "name": "worker 心跳单独展示",
+    "expected": "components.worker.status == ok 且 age_seconds < 30",
+    "actual": "ok, age 2.7s",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A05",
+    "name": "种子脚本重复导入数量不变",
+    "expected": "两次导入后 users=5, workspaces=1，第二次新增 0",
+    "actual": "5/1，新增 0",
+    "status": "pass",
+    "evidence_path": "logs/01-migrate-seed.log"
+  },
+  {
+    "case_id": "M01-A06",
+    "name": "未登录访问受保护接口",
+    "expected": "401 + error.code=unauthenticated + trace_id",
+    "actual": "401",
+    "status": "pass",
+    "evidence_path": "logs/04-negative.log"
+  },
+  {
+    "case_id": "M01-A07",
+    "name": "角色权限不足",
+    "expected": "operator 改角色返回 403 forbidden",
+    "actual": "403",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A08",
+    "name": "管理员改角色并审计",
+    "expected": "200；审计记录 before/after 与 trace_id",
+    "actual": "200，审计 1 条",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A09",
+    "name": "乐观锁版本冲突",
+    "expected": "旧 version 更新返回 409 version_conflict",
+    "actual": "409",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_auth_roles.py::test_role_change_with_stale_version_returns_409"
+  },
+  {
+    "case_id": "M01-A10",
+    "name": "写请求幂等",
+    "expected": "同键同参回放原结果；同键异参 409；缺键 422",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_idempotency_version.py"
+  },
+  {
+    "case_id": "M01-A11",
+    "name": "重启后数据可查",
+    "expected": "重启 api/worker 后审计日志与心跳仍在",
+    "actual": "1 条审计，worker ok",
+    "status": "pass",
+    "evidence_path": "logs/03-e2e-curl.log"
+  },
+  {
+    "case_id": "M01-A12",
+    "name": "容器内测试",
+    "expected": "docker compose run --rm api pytest -q",
+    "actual": "36 passed",
+    "status": "pass",
+    "evidence_path": "logs/02-pytest-container.log"
+  },
+  {
+    "case_id": "M01-A13",
+    "name": "Web 工作台",
+    "expected": "GET :3100/ 返回 200 且展示模拟标识与健康状态",
+    "actual": "200，10031 bytes",
+    "status": "pass",
+    "evidence_path": "logs/web.html"
+  },
+  {
+    "case_id": "M01-A14",
+    "name": "生产启动自检",
+    "expected": "APP_ENV=prod 时拒绝 mock 支付、mock 模型、演示令牌",
+    "actual": "启动自检失败并列出三项",
+    "status": "pass",
+    "evidence_path": "logs/04-negative.log"
+  },
+  {
+    "case_id": "M01-A15",
+    "name": "跨工作空间不可见",
+    "expected": "管理员操作其他空间用户返回 404",
+    "actual": "404 not_found",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_auth_roles.py::test_cross_workspace_target_is_not_found"
+  }
+]

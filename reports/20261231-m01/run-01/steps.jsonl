@@ -1,0 +1,13 @@
+{"step_id": "S01", "command": "docker compose config --quiet", "expected": "compose 变量与 env_file 校验", "status": "ok", "evidence_path": "logs/01-migrate-seed.log"}
+{"step_id": "S02", "command": "docker compose up -d db", "expected": "PostgreSQL 16 健康检查通过", "status": "ok", "evidence_path": "logs/01-migrate-seed.log"}
+{"step_id": "S03", "command": "docker compose run --rm api alembic upgrade head", "expected": "空库执行迁移到 0001_m01_base", "status": "ok", "evidence_path": "logs/01-migrate-seed.log"}
+{"step_id": "S04", "command": "docker compose run --rm api python -m app.seed_demo (x2)", "expected": "第一次新增 5 用户，第二次新增 0；数量 5 用户 / 1 工作空间不变", "status": "ok", "evidence_path": "logs/01-migrate-seed.log"}
+{"step_id": "S05", "command": "docker compose up -d api worker", "expected": "api 与 worker 启动；worker 写心跳", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S06", "command": "GET /health/ready", "expected": "database/migrations/storage/worker 全部 ok，ready=true", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S07", "command": "GET /api/v1/me (operator)", "expected": "返回角色 operator 与权限 draft:edit, publication:export；workspace_id 由身份派生", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S08", "command": "PATCH /api/v1/users/{id}/role (operator)", "expected": "403 forbidden", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S09", "command": "PATCH /api/v1/users/{id}/role (admin, Idempotency-Key)", "expected": "200，version 1→2，写入审计日志", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S10", "command": "docker compose restart api worker 后查询", "expected": "审计日志仍在，ready=true，worker 心跳 ok", "status": "ok", "evidence_path": "logs/03-e2e-curl.log"}
+{"step_id": "S11", "command": "docker compose run --rm api pytest -q", "expected": "36 passed", "status": "ok", "evidence_path": "logs/02-pytest-container.log"}
+{"step_id": "S12", "command": "docker compose build web && up -d web; GET :3100/", "expected": "首页 200，含模拟环境标识、四个组件状态、角色表与迁移版本", "status": "ok", "evidence_path": "logs/web.html"}
+{"step_id": "S13", "command": "负例：未登录 / 缺 Idempotency-Key / APP_ENV=prod 自检", "expected": "401 / 422 / 启动自检拒绝", "status": "ok", "evidence_path": "logs/04-negative.log"}

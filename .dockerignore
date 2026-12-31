@@ -1,0 +1,14 @@
+.git
+.venv
+node_modules
+**/node_modules
+**/.next
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+.env.*
+!.env.example
+var
+storage
+reports/**/artifacts

@@ -1,16 +1,34 @@
-# ARCHITECTURE
+---
+id: architecture
+type: architecture-design
+status: draft
+title: 系统架构与工程约定
+parent: goal-and-requirements
+---
 
-## 当前决策
+# 系统架构
 
-- **模块化单体**：`apps/web`（Next.js）、`apps/api`（FastAPI）、`apps/worker`（独立 Python 进程）由 Docker Compose 编排；api 与 worker 共用业务模块和数据库迁移。
-- **共享业务层**：`packages/domain` 放纯规则；`packages/application` 放用例与事务边界；`packages/persistence` 放 SQLAlchemy 模型与 repository。
-- **队列**：首版使用 PostgreSQL `jobs` 表；单事务领取并写入 `lease_version` / `lease_until`，模型调用不持有数据库锁。
-- **适配器**：`adapters/` 隔离 model、storage、payment、publish、extract 的真实实现；默认 mock / 本地私有目录 / 仅导出。
-- **数据与版本**：UUID、UTC、金额整数分；对外更新传 `version`，条件更新影响 0 行返回 409；迁移只维护一份 Alembic 历史。
-- **文件**：开发期使用私有目录，试运营用私有 OSS；数据库只存对象键、摘要与版本号。
-- **本地示例与正式系统分离**：starter 放 `examples/local-demo/`，使用独立依赖与 SQLite；正式系统不依赖它的数据或模块。
+## 拓扑
 
-## 待定
+浏览器（Next.js 管理台与测试买家页）→ FastAPI → PostgreSQL。API 只做鉴权、校验、事务提交与查询；长任务写入 `jobs`，独立 worker 调模型、解析文件、渲染图片与打包。文件写私有卷，数据库只存对象键与摘要；浏览器不能直接列出存储目录。web / api / worker / db 由 Docker Compose 编排，api 与 worker 共用业务模块与同一份 Alembic 迁移历史。
 
-- starter 引入方式与 M01 的 Python 依赖管理（uv workspace 或 requirements）。
+## 关键决策
+
+- **模块化单体**：`apps/web`、`apps/api`、`apps/worker` 三个进程；`packages/domain` 放纯规则（状态机、版本、审批、权限、错误码），`packages/application` 放用例与事务边界，`packages/persistence` 放 SQLAlchemy 模型与 repository。依赖方向只能是 apps → application → domain，persistence 与 adapters 被 application 调用。
+- **队列用 PostgreSQL**：`jobs` 表带 `next_attempt_at`、`lease_until`、`lease_version`；单事务 `FOR UPDATE SKIP LOCKED` 领取并写入租约后提交，模型调用不持有数据库锁；写回时以任务 ID、running 状态、租约版本与有效期做条件更新，影响 0 行则丢弃迟到结果。
+- **重试与失败边界**：queued → running → succeeded；暂时失败进 retry_wait（10 秒、60 秒各一次），第三次 failed；输入损坏、授权异常或人工暂停不自动重试。租约 90 秒、30 秒续约，过期回收只针对可重复执行步骤。
+- **先按来源页和关键词检索**，只有评测证明召回不足才引入向量检索；模板负责数字与中文排版，生成模型只处理语言与可选装饰图。
+- **模型适配器**：`adapters/` 隔离 model、storage、payment、publish、extract；默认 mock / 本地私有目录 / 仅导出。`async def generate(self, request: GenerationInput) -> DraftOutput`，Pydantic 校验页数、引用编号与字段长度。
+- **数据约定**：UUID、UTC、金额整数分并单列币种；对外更新传 `version`，条件更新影响 0 行返回 409；`workspace_id` 从已认证身份派生，所有跨表关联校验同一工作空间。
+- **幂等**：写请求带 `Idempotency-Key`；同工作空间同路由同键同请求体返回原结果，同键不同参返回 409。
+- **文件**：先写临时对象并校验摘要再引用正式对象；开发期私有目录，试运营私有 OSS。
+- **本地示例与正式系统分离**：starter 放 `examples/local-demo/`，独立依赖与 SQLite，正式系统不依赖其数据或模块。
+
+## 数据模型边界
+
+`assets`（sha256、object_key、rights、expires_at、evidence_key）↔ `product_assets` ↔ `product_versions`（revision、file_hash、status）；`runs` → `steps`；`drafts` → `reviews`；发布唯一键为工作空间、渠道、账号、草稿与修订号；`orders` / `order_items` / `payment_events` / `entitlements` / `deliveries` / `metrics` 各自按渠道、事件号、权益类型与观察窗口去重。支付状态与交付状态分开存储。
+
+## 未确认
+
+- M01 的 Python 依赖管理采用 uv workspace 还是 requirements（本次实现采用 uv + `pyproject.toml`，待负责人确认）。
 - 真实模型适配器的首选提供方（DSH / Pi / 直接模型）。

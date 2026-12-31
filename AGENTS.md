@@ -14,4 +14,23 @@
 
 ## 常用命令
 
-待 M01 落地后在此补充后端、worker、前端、迁移、测试与评测命令。
+```bash
+# 本地模拟全链路（首次需复制 .env.example → .env）
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose run --rm api python -m app.seed_demo      # 固定编号，重复导入数量不变
+docker compose up -d api worker web
+curl http://localhost:8000/health/ready                  # 数据库 / 迁移 / 私有目录 / worker 心跳
+docker compose run --rm api pytest -q
+docker compose stop                                      # 只停服务，保留卷
+
+# 宿主机 3000/8000 被占用时改端口
+API_PORT=8100 WEB_PORT=3100 DB_PORT=55434 docker compose up -d
+
+# 宿主机本地跑测试（需先起一个可用的 PostgreSQL）
+uv sync --python 3.12
+TEST_DATABASE_URL=postgresql+psycopg://ai_siyu:local-dev-password@127.0.0.1:5432/ai_siyu_test uv run pytest -q
+```
+
+- 演示令牌仅在 `APP_ENV=local|test` 有效；非 local 启动自检会拒绝 `payment_provider=mock`、`model_provider=mock`（prod）、`allow_external_send=true` 与演示令牌。
+- 写请求必须带 `Idempotency-Key`；对外更新传 `version`，影响 0 行返回 409。

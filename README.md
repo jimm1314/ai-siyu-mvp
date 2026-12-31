@@ -43,10 +43,28 @@ docs                      # 工程约定与飞书文档索引
 ## 当前进度
 
 - [x] 仓库初始化与目录骨架
-- [ ] 导入 `Agent-Commerce-Starter.zip` 并跑通示例测试
-- [ ] M01 基础服务
+- [x] M01 基础服务（健康检查、身份与角色、迁移、种子、worker 心跳、Compose 与 Web 工作台）
+- [ ] 导入 `Agent-Commerce-Starter.zip` 并跑通示例测试（仓库内仍缺该文件）
 - [ ] M02 商品版本
 - [ ] M03 生成任务
 - [ ] M04 内容审核
 - [ ] M05 模拟交易
 - [ ] M06 联调与放行
+
+## 快速开始（本地模拟）
+
+```bash
+cp .env.example .env
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose run --rm api python -m app.seed_demo
+docker compose up -d api worker web
+curl http://localhost:8000/health/ready
+docker compose run --rm api pytest -q
+docker compose stop
+```
+
+本机 3000/8000 被占用时：`API_PORT=8100 WEB_PORT=3100 DB_PORT=55434 docker compose up -d`。
+演示令牌仅本地有效（`local-demo-<role>-token`，role ∈ operator/reviewer/support/finance/admin），非 local 环境启动自检会拒绝。
+
+M01 验收证据：`reports/20261231-m01/run-01/summary.md`。

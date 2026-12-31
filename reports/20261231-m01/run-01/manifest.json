@@ -1,0 +1,35 @@
+{
+  "build": "20261231-m01",
+  "run": "run-01",
+  "commit": "7fbaa5d",
+  "commit_note": "基于 7fbaa5d 骨架提交，本轮改动尚未提交（工作区）",
+  "test_clock": "2026-12-31T12:47:22Z",
+  "env": {
+    "APP_ENV": "local",
+    "MODEL_PROVIDER": "mock",
+    "PAYMENT_PROVIDER": "mock",
+    "PUBLISH_MODE": "export",
+    "ALLOW_EXTERNAL_SEND": "false",
+    "host_ports": {
+      "API_PORT": 8100,
+      "WEB_PORT": 3100,
+      "DB_PORT": 55434
+    },
+    "port_note": "本机 3000/8000 被其他项目容器占用，改用 8100/3100/55434；compose 默认仍为 3000/8000/5432"
+  },
+  "runtime": {
+    "python": "3.12.13 (venv, uv)",
+    "node": "v26.7.0",
+    "docker": "29.9.2",
+    "compose": "v5.6.1"
+  },
+  "models": {
+    "provider": "mock",
+    "note": "M01 不调用模型"
+  },
+  "inputs": {
+    "repo": "https://github.com/jimm1314/ai-siyu-mvp",
+    "docs": "飞书主文档 + 分册 00-10 (V0.1 设计基线)"
+  },
+  "generated_at": "2026-12-31T12:48:11+00:00"
+}

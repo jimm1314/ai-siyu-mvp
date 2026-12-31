@@ -87,10 +87,11 @@ export default async function Page() {
       </section>
 
       <section>
-        <h1>下一步里程碑</h1>
+        <h1>里程碑</h1>
         <p className="sub">
-          按飞书 06 分册：M02 商品版本（上传、解析、授权拦截）→ M03 生成任务 → M04 内容审核 → M05
-          模拟交易 → M06 联调与放行。接口文档见 <code>/docs</code>。
+          已完成：M01 基础服务 · M02 商品版本（上传、解析、授权拦截）· M03 生成任务（四角色 mock
+          适配器、jobs 租约、重试与预算）。进行中：M04 内容审核 → M05 模拟交易 → M06
+          联调与放行。接口文档见 <code>/docs</code>。
         </p>
       </section>
     </main>

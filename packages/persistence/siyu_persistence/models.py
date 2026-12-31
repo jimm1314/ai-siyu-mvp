@@ -390,6 +390,222 @@ class Draft(Base):
     content: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     warnings: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="draft")
+    approved_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Review(Base):
+    """reviews(draft_id, revision, decision, reviewer_id, reason)：同一草稿同一修订只允许一次评审。"""
+
+    __tablename__ = "reviews"
+    __table_args__ = (
+        UniqueConstraint("draft_id", "revision", name="uq_reviews_draft_revision"),
+        CheckConstraint("decision IN ('approve','reject')", name="ck_reviews_decision"),
+        Index("ix_reviews_workspace", "workspace_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    draft_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("drafts.id", ondelete="CASCADE"), nullable=False
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    reviewer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Publication(Base):
+    """发布包与回填：唯一键为工作空间、渠道、账号、草稿和修订号。"""
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "channel", "account_alias", "draft_id", "draft_revision",
+            name="uq_publications_scope",
+        ),
+        CheckConstraint(
+            "status IN ('prepared','submitted','confirmed','unknown','pending_verification')",
+            name="ck_publications_status",
+        ),
+        Index("ix_publications_workspace", "workspace_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    draft_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("drafts.id", ondelete="CASCADE"), nullable=False
+    )
+    draft_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    channel: Mapped[str] = mapped_column(String(60), nullable=False)
+    account_alias: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="prepared")
+    package_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    package_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    manifest: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    artifact_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    receipt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Metric(Base):
+    """metrics 以作品、观察窗口和来源唯一，重复导入更新快照；测试订单不计入真实转化。"""
+
+    __tablename__ = "metrics"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "work_id", "window_key", "source", name="uq_metrics_scope"),
+        CheckConstraint("window_key IN ('24h','72h','7d')", name="ck_metrics_window"),
+        CheckConstraint("source IN ('channel','manual','test')", name="ck_metrics_source"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    work_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    window_key: Mapped[str] = mapped_column(String(8), nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="channel")
+    visitors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    orders: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    test_orders_excluded: Mapped[bool] = mapped_column(nullable=False, default=True)
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Order(Base):
+    """orders 按工作空间、渠道、商家、外部订单号唯一；金额为整数分。"""
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "channel", "merchant_id", "external_order_id", name="uq_orders_scope"
+        ),
+        CheckConstraint(
+            "status IN ('pending','paid','refunded','reconciliation_required')", name="ck_orders_status"
+        ),
+        CheckConstraint(
+            "delivery_status IN ('pending','delivered','failed')", name="ck_orders_delivery_status"
+        ),
+        Index("ix_orders_workspace", "workspace_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    channel: Mapped[str] = mapped_column(String(60), nullable=False, default="xiaohongshu")
+    merchant_id: Mapped[str] = mapped_column(String(80), nullable=False, default="mock-shop")
+    external_order_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    buyer_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    product_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    amount_fen: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="CNY")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    delivery_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class OrderItem(Base):
+    """order_items 引用固定商品版本（T13：历史订单始终按购买版本交付）。"""
+
+    __tablename__ = "order_items"
+    __table_args__ = (Index("ix_order_items_order", "order_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False
+    )
+    product_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    price_fen: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="CNY")
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class PaymentEvent(Base):
+    """payment_events 以渠道、商家、事件号去重；重复事件返回已有处理结果。"""
+
+    __tablename__ = "payment_events"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "channel", "merchant_id", "event_id", name="uq_payment_events_scope"),
+        CheckConstraint("type IN ('paid','refunded')", name="ck_payment_events_type"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False
+    )
+    channel: Mapped[str] = mapped_column(String(60), nullable=False)
+    merchant_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    type: Mapped[str] = mapped_column(String(16), nullable=False)
+    amount_fen: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="CNY")
+    result: Mapped[str] = mapped_column(String(32), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class Entitlement(Base):
+    """entitlements 对订单明细和权益类型设唯一约束：重复付款通知只产生一份权益。"""
+
+    __tablename__ = "entitlements"
+    __table_args__ = (
+        UniqueConstraint("order_item_id", "type", name="uq_entitlements_item_type"),
+        CheckConstraint("status IN ('active','revoked')", name="ck_entitlements_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE"), nullable=False
+    )
+    product_version_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    buyer_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    type: Mapped[str] = mapped_column(String(24), nullable=False, default="download")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Delivery(Base):
+    """deliveries 保存每次尝试和回执；发送失败只重试交付，不再次计款。"""
+
+    __tablename__ = "deliveries"
+    __table_args__ = (Index("ix_deliveries_order", "order_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    entitlement_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    object_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    receipt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

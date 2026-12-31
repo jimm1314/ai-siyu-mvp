@@ -1,0 +1,153 @@
+# 每次合并的检查顺序（参考飞书 09 分册「每次合并的检查顺序」）：
+#   1) 安装锁定依赖 → 2) PostgreSQL service → 3) 空库迁移 / 回滚 / 再迁移
+#   → 4) 后端全量测试 → 5) 前端 lint + build → 6) 密钥误提交检查
+#
+# Python 依赖选择 uv + uv.lock，而不是 pip + requirements.txt：
+#   - uv.lock 是带哈希的完整锁文件；`uv sync --frozen` 会校验 pyproject.toml 与锁文件一致，
+#     锁文件过期时直接失败，不会装到未锁定的依赖；
+#   - requirements.txt 由 `uv export --no-hashes` 生成，不含哈希，且需要人工重新导出才能同步；
+#   - 仓库 AGENTS.md 的本地验证命令同样是 `uv sync --python 3.12`。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  secret-scan:
+    name: 密钥误提交检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 检查被跟踪的 .env / 疑似密钥 / 私钥头
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+
+          # 1) 禁止跟踪 .env / .env.*（.env.example 例外）
+          tracked_env="$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true)"
+          if [ -n "$tracked_env" ]; then
+            echo "::error::发现被 Git 跟踪的环境文件（请从版本库移除，改用环境变量注入）："
+            echo "$tracked_env"
+            failed=1
+          fi
+
+          # 2) 疑似 API 密钥（sk- 前缀且后接至少 16 位字母数字/下划线/连字符）
+          #    正则用字符类书写，避免本检查脚本自身命中
+          if git grep -nEI -e 's[k]-[A-Za-z0-9_-]{16,}' -- . ; then
+            echo "::error::发现疑似 API 密钥（sk- 前缀），请改为环境变量注入并清理历史"
+            failed=1
+          fi
+
+          # 3) 私钥头（PEM 等）
+          if git grep -nE -e '-----BEGIN ([A-Z0-9]+ )?PRIV[A]TE KEY-----' -- . ; then
+            echo "::error::发现疑似私钥内容，禁止提交"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          echo "密钥误提交检查通过"
+
+  backend:
+    name: 后端测试与迁移
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ai_siyu
+          POSTGRES_PASSWORD: local-dev-password
+          POSTGRES_DB: ai_siyu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ai_siyu -d ai_siyu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # 空库迁移用 ai_siyu；测试库 ai_siyu_test 由 tests/conftest.py 自动创建/删除
+      # （POSTGRES_USER=ai_siyu 是 superuser，具备建库/删库权限）
+      DATABASE_URL: postgresql+psycopg://ai_siyu:local-dev-password@127.0.0.1:5432/ai_siyu
+      TEST_DATABASE_URL: postgresql+psycopg://ai_siyu:local-dev-password@127.0.0.1:5432/ai_siyu_test
+      APP_ENV: test
+      MODEL_PROVIDER: mock
+      PAYMENT_PROVIDER: mock
+      PUBLISH_MODE: export
+      ALLOW_EXTERNAL_SEND: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: 按 uv.lock 安装锁定依赖
+        run: uv sync --frozen --python 3.12
+      - name: 空库迁移验证（upgrade → current → downgrade base → upgrade）
+        run: |
+          set -euo pipefail
+          .venv/bin/alembic upgrade head
+          current="$(.venv/bin/alembic current 2>/dev/null)"
+          echo "alembic current: $current"
+          case "$current" in
+            *"(head)"*) ;;
+            *)
+              echo "::error::alembic current 未显示 head"
+              exit 1
+              ;;
+          esac
+          .venv/bin/alembic downgrade base
+          .venv/bin/alembic upgrade head
+          .venv/bin/alembic current
+      - name: 运行后端测试
+        env:
+          # 显式指向 service 的 5432，不依赖 tests/conftest.py 的默认值
+          TEST_DATABASE_URL: postgresql+psycopg://ai_siyu:local-dev-password@127.0.0.1:5432/ai_siyu_test
+        run: .venv/bin/pytest -q
+      - name: 检查 ops 脚本语法与帮助
+        run: |
+          set -euo pipefail
+          bash -n ops/backup.sh
+          bash -n ops/restore.sh
+          bash ops/backup.sh --help >/dev/null
+          bash ops/restore.sh --help >/dev/null
+
+  frontend:
+    name: 前端检查与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: 安装前端依赖
+        run: npm ci
+      - name: TypeScript 检查
+        run: npm run lint
+      - name: Next.js 构建
+        run: npm run build

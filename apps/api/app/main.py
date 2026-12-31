@@ -14,7 +14,19 @@ from siyu_application.settings import Settings, load_settings
 from siyu_domain.errors import AppError, ErrorCode
 from siyu_persistence.session import create_db_engine, create_session_factory
 
-from .routers import assets, health, identity, products, runs, users
+from .routers import (
+    assets,
+    health,
+    identity,
+    metrics,
+    orders,
+    products,
+    publications,
+    review,
+    runs,
+    test_payments,
+    users,
+)
 from .trace import current_trace_id, new_trace_id, reset_trace_id, set_trace_id
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -104,6 +116,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(assets.router)
     app.include_router(products.router)
     app.include_router(runs.router)
+    app.include_router(review.router)
+    app.include_router(publications.router)
+    app.include_router(metrics.router)
+    app.include_router(orders.router)
+    if settings.is_local:
+        # 测试支付与测试下单路由只在 local/test 注册（生产不暴露）
+        app.include_router(test_payments.router)
     return app
 
 

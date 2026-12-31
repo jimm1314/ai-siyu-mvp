@@ -1,0 +1,30 @@
+{
+  "build": "20261231-m05",
+  "run": "run-01",
+  "commit": "（M05 改动提交前记录，基于 3f42db9）",
+  "test_clock": "2026-12-31T15:29:03+00:00",
+  "env": {
+    "APP_ENV": "local",
+    "MODEL_PROVIDER": "mock",
+    "PAYMENT_PROVIDER": "mock",
+    "PUBLISH_MODE": "export",
+    "ALLOW_EXTERNAL_SEND": "false",
+    "host_ports": {
+      "API_PORT": 8100,
+      "WEB_PORT": 3100,
+      "DB_PORT": 55434
+    }
+  },
+  "runtime": {
+    "python": "3.12.13",
+    "docker": "29.9.2",
+    "compose": "v5.6.1"
+  },
+  "inputs": {
+    "migration": "0005_m05_trade",
+    "fixtures": [
+      "tests/fixtures/sample_a.pdf"
+    ]
+  },
+  "generated_at": "2026-12-31T15:29:03+00:00"
+}

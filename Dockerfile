@@ -18,6 +18,7 @@ COPY adapters ./adapters
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 COPY tests ./tests
+COPY ops ./ops
 
 RUN mkdir -p /data/private
 

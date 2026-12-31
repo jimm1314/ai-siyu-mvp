@@ -4,6 +4,10 @@
 
 ### Added
 
+- M04 内容审核：草稿审核/驳回（T05 乐观锁 409）、修订（revision+1、旧审批失效）、发布包 ZIP（manifest/title/body/tags/01–04.png，导出前复查授权）、回填与人工核对（T06 timeout→unknown）、指标 upsert 与真实/测试来源隔离（T14）；迁移 `0004_m04_review`。
+- M05 模拟交易：测试下单、支付事件并发去重（T07）、金额校验转对账（T08）、退款与乱序重放（T10）、授权下载与越权拦截（T09）、交付恢复（T12）、版本固定（T13）、财务退款；迁移 `0005_m05_trade`。
+- 工程化：`.github/workflows/ci.yml`（secret-scan / backend / frontend）、`ops/backup.sh`、`ops/restore.sh`（隔离恢复护栏与 sha256 校验）。
+- 测试 129 passed, 2 skipped。
 - M03 生成任务：四角色 MockProvider 与 Pydantic 契约（含一次格式修复）、`POST/GET /api/v1/runs`、草稿查询、jobs 租约（90s，FOR UPDATE SKIP LOCKED）、重试 10s/60s、预算上限、T03 缺页标记、T04 输入污染按普通文本处理、T11 旧租约写回丢弃；迁移 `0003_m03_runs`；测试 78 passed。
 - M02 商品版本：资料上传（multipart）、PDF 文本解析与页码、同文件去重与存储复用、来源页证据、授权拦截（`sales_not_granted` / `rights_expired` / `evidence_missing`）、商品与版本递增、版本锁定、版本预览；迁移 `0002_m02_catalog`；测试 57 passed。
 - M01 基础服务：FastAPI 应用与 `/health/live`、`/health/ready`（数据库、迁移版本、私有目录、worker 心跳分开展示）。

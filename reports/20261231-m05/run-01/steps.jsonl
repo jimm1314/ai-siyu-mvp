@@ -1,0 +1,8 @@
+{"step_id": "S01", "command": "准备已锁定商品版本（delivery_file=sample_a.pdf）", "expected": "version locked", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S02", "command": "POST /api/v1/test/orders", "expected": "201 pending，amount_fen=1990 CNY，buyer 脱敏", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S03", "command": "T08：POST /test/payments 金额 199 ≠ 1990", "expected": "reconciliation_required=true，权益数 0", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S04", "command": "T07：同一 event_id 并发 10 次", "expected": "订单 paid，1 权益，1 成功交付", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S05", "command": "T09：他人 buyer 下载 → 403 无文件字节；本人 200 返回 21245 字节文件", "expected": "符合", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S06", "command": "T10：退款后重放 paid → 仍 refunded（ignored_refunded），下载 403", "expected": "符合", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S07", "command": "未付款订单触发交付 → 409 order_not_paid", "expected": "符合", "status": "ok", "evidence_path": "logs/e2e-m05.log"}
+{"step_id": "S08", "command": "docker compose run --rm api pytest -q", "expected": "129 passed, 2 skipped", "status": "ok", "evidence_path": "logs/pytest-container.log"}

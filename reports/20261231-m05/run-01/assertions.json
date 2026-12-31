@@ -1,0 +1,106 @@
+[
+  {
+    "case_id": "M05-A01",
+    "name": "测试下单创建 pending 订单与明细",
+    "expected": "201，OrderItem 引用固定 product_version_id",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A02",
+    "name": "同 external_order_id 复用订单",
+    "expected": "200 deduplicated=true，不重复建单",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_orders.py"
+  },
+  {
+    "case_id": "M05-A03",
+    "name": "未锁定版本下单被拒",
+    "expected": "422 validation_failed",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_orders.py"
+  },
+  {
+    "case_id": "M05-A04",
+    "name": "T07 同事件并发 10 次",
+    "expected": "1 payment_event / 1 entitlement / 1 成功 delivery",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A05",
+    "name": "T07 不同 event_id 同订单 paid",
+    "expected": "already_paid=true，仍 1 权益",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_payments.py"
+  },
+  {
+    "case_id": "M05-A06",
+    "name": "T08 金额/币种不符",
+    "expected": "reconciliation_required，权益 0，禁止自动补差",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A07",
+    "name": "T09 未付款/他人/缺 buyer 下载",
+    "expected": "403 且响应无文件字节，写 download_denied 审计",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A08",
+    "name": "T10 退款后重放 paid",
+    "expected": "订单仍 refunded，权益 revoked，下载 403",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A09",
+    "name": "T12 交付失败可重试且不改支付状态",
+    "expected": "failed 后订单仍 paid；重试 attempt+1 复用权益；金额与事件数不变",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_delivery.py"
+  },
+  {
+    "case_id": "M05-A10",
+    "name": "T13 版本固定",
+    "expected": "买 v1 后建 v2，下载仍是 v1 文件",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_delivery.py"
+  },
+  {
+    "case_id": "M05-A11",
+    "name": "财务退款接口",
+    "expected": "REFUND_CONFIRM 权限，重复退款 already_refunded",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m05_orders.py"
+  },
+  {
+    "case_id": "M05-A12",
+    "name": "订单详情脱敏",
+    "expected": "buyer_id 仅前 4 位 + ***，日志不含凭证",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m05.log"
+  },
+  {
+    "case_id": "M05-A13",
+    "name": "容器内测试",
+    "expected": "129 passed, 2 skipped",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/pytest-container.log"
+  }
+]

@@ -1,0 +1,10 @@
+{"step_id": "S01", "command": "docker compose run --rm api alembic upgrade head", "expected": "0005_m05_trade (head)，含 0004_m04_review", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S02", "command": "上传样本 A + 商品 + 版本 + lock", "expected": "version locked", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S03", "command": "POST /api/v1/runs → worker 执行", "expected": "run succeeded，产出 draft", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S04", "command": "POST /drafts/{id}/review approve revision 1", "expected": "200 approved，approved_revision=1", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S05", "command": "T05：revise 到 revision 2 后再批准 revision 1", "expected": "409，revision 2 仍为 draft（approved_revision=None）", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S06", "command": "未审批草稿 prepare", "expected": "409 draft_not_approved", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S07", "command": "批准 revision 2 并 POST /publications/prepare", "expected": "201 prepared；ZIP 含 manifest/title/body/tags/01–04.png；renderer=template-block-v1", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S08", "command": "T06：confirm outcome=timeout → unknown；未 manual_verified 不得 confirmed", "expected": "unknown → 409 manual_verification_required → manual_verified=true 才 confirmed", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S09", "command": "T14：metrics 重复导入 + 混入 test 来源", "expected": "同键 upsert 1 行；summary 真实 orders=4，test 行被排除", "status": "ok", "evidence_path": "logs/e2e-m04.log"}
+{"step_id": "S10", "command": "docker compose run --rm api pytest -q", "expected": "129 passed, 2 skipped", "status": "ok", "evidence_path": "logs/pytest-container.log"}

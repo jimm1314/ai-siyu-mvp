@@ -1,0 +1,106 @@
+[
+  {
+    "case_id": "M04-A01",
+    "name": "审核通过写入 approved_revision",
+    "expected": "approved，approved_revision=1",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A02",
+    "name": "驳回必须填写 reason",
+    "expected": "空 reason 返回 422 validation_failed",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_review.py"
+  },
+  {
+    "case_id": "M04-A03",
+    "name": "T05 并发审批：修订 2 后批准修订 1 → 409",
+    "expected": "409，修订 2 仍 draft",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_review.py"
+  },
+  {
+    "case_id": "M04-A04",
+    "name": "修订使旧审批失效",
+    "expected": "revision 1→2，status 回 draft，approved_revision=None，content_hash 变化",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A05",
+    "name": "未审批草稿导出被拒",
+    "expected": "409 draft_not_approved",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A06",
+    "name": "导出前复查授权",
+    "expected": "授权过期/缺失 → 409 sales_rights_blocked，无 publication 行",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_publications.py"
+  },
+  {
+    "case_id": "M04-A07",
+    "name": "发布包内容",
+    "expected": "ZIP 含 manifest.json/title.txt/body.txt/tags.txt/01.png–04.png；PNG 以 \\x89PNG 开头，1080×1440",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_publications.py"
+  },
+  {
+    "case_id": "M04-A08",
+    "name": "manifest 不含授权凭证/用户信息",
+    "expected": "manifest 不含 evidence_key/reviewer/user",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_publications.py"
+  },
+  {
+    "case_id": "M04-A09",
+    "name": "重复 prepare 复用不重复打包",
+    "expected": "200 reused=true，同 publication_id",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m04_publications.py"
+  },
+  {
+    "case_id": "M04-A10",
+    "name": "T06 超时 → unknown，自动重试次数为 0",
+    "expected": "unknown 需 manual_verified=true 才可 confirmed",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A11",
+    "name": "T14 指标重复导入只保留一行",
+    "expected": "同 (work,window,source) upsert，行数 1",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A12",
+    "name": "T14 测试来源不污染真实转化",
+    "expected": "summary 仅统计非 test 来源；仅 test 时 only_test_data=true",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e-m04.log"
+  },
+  {
+    "case_id": "M04-A13",
+    "name": "容器内测试",
+    "expected": "129 passed, 2 skipped",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/pytest-container.log"
+  }
+]

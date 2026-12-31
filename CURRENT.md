@@ -13,14 +13,16 @@
 - **M03 生成任务（已完成，mock 模型）**：四角色适配器与结构校验、`POST /api/v1/runs` 入队、worker 领取与租约、重试 10s/60s、预算上限、草稿产出；T03 缺页标记、T04 输入污染、T11 旧租约写回丢弃已覆盖。
   - 迁移 `0003_m03_runs`（runs / steps / jobs / drafts）
   - 测试 **78 passed**（M01 36 + M02 21 + M03 21）；证据 `reports/20261231-m03/run-01/`
+- **M04 内容审核（已完成）**：审核/驳回、修订（revision 递增 + 旧审批失效）、发布包 ZIP、回填与人工核对、指标导入；T05/T06/T14 通过。
+- **M05 模拟交易（已完成）**：测试下单、支付事件去重、金额不符转对账、退款乱序、授权下载、交付恢复、版本固定；T07–T10/T12/T13 通过。
+- **工程化**：CI（`.github/workflows/ci.yml`）、`ops/backup.sh`、`ops/restore.sh`；测试 129 passed, 2 skipped（skip 为需 pg_dump 的备份/恢复实测）。
 - ThinkRail spec graph：`goal-and-requirements.md`、`ARCHITECTURE.md`（draft）。
 
 ## 下一步
 
-1. M04 内容审核：逐页预览、驳回、修订（版本递增 + 旧审批失效）、发布包导出、回填、指标导入（T05、T06、T14）。
-2. M05 模拟交易：买家测试页、事件去重、退款、授权下载（T07–T10、T12、T13）。
-3. M06 联调与放行：完整回归、恢复演练、成本复盘。
-4. 真实模型适配器接入（当前 `MODEL_PROVIDER=mock`）；补 `.github/workflows` CI；`Agent-Commerce-Starter.zip` 仍未入库。
+1. M06 联调与放行：T15 备份恢复演练（需 pg_dump）、T16 生产配置检查、完整回归与成本复盘。
+2. 真实模型适配器接入（当前 `MODEL_PROVIDER=mock`）。
+3. PNG 卡片替换为浏览器/模板渲染的中文图卡；`Agent-Commerce-Starter.zip` 仍未入库。
 
 ## 阻塞 / 偏差
 

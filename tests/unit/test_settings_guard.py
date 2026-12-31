@@ -7,7 +7,27 @@ import pytest
 from siyu_application.settings import load_settings
 
 
-def test_defaults_are_local_mock_and_no_external_send() -> None:
+# pydantic-settings 会读取这些环境变量；CI 注入了 APP_ENV=test 等，
+# 测“默认值”前必须清掉，否则断言的是 CI 注入值而不是代码默认值。
+_SETTINGS_ENV_KEYS = (
+    "APP_ENV",
+    "DATABASE_URL",
+    "STORAGE_DIR",
+    "ALEMBIC_INI",
+    "WORKER_HEARTBEAT_STALE_SECONDS",
+    "MODEL_PROVIDER",
+    "PAYMENT_PROVIDER",
+    "PUBLISH_MODE",
+    "ALLOW_EXTERNAL_SEND",
+    "DEMO_TOKENS_ENABLED",
+    "MODEL_API_KEY",
+    "MODEL_BASE_URL",
+)
+
+
+def test_defaults_are_local_mock_and_no_external_send(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in _SETTINGS_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
     settings = load_settings()
     assert settings.app_env == "local"
     assert settings.model_provider == "mock"

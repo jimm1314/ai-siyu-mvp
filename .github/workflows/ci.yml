@@ -99,6 +99,26 @@ jobs:
           enable-cache: true
       - name: 按 uv.lock 安装锁定依赖
         run: uv sync --frozen --python 3.12
+      - name: 安装与 service 同主版本的 PostgreSQL 16 客户端
+        # 备份/恢复要求 pg_dump / pg_restore 与目标 server 主版本一致：
+        # ubuntu-26.04 runner 自带的客户端更新（导出的 dump 带 PG17+ 的 SET transaction_timeout），
+        # 恢复到 postgres:16 service 会报 unrecognized configuration parameter。
+        run: |
+          set -euo pipefail
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update
+            if ! sudo apt-get install -y postgresql-client-16; then
+              # 默认源没有 16 时改用 PGDG 源
+              sudo install -d /usr/share/postgresql-common/pgdg
+              sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+              . /etc/os-release
+              echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+              sudo apt-get update
+              sudo apt-get install -y postgresql-client-16
+            fi
+          fi
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/pg_dump --version
       - name: 空库迁移验证（upgrade → current → downgrade base → upgrade）
         run: |
           set -euo pipefail

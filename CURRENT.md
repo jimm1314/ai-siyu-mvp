@@ -10,14 +10,17 @@
   - 授权规则 `packages/domain/siyu_domain/rights.py`：`sales_not_granted / rights_expired / evidence_missing`
   - 解析适配器 `adapters/siyu_adapters/parser.py`（pypdf；无文本页标记缺失）
   - 测试 **57 passed**（M01 36 + M02 21）；证据 `reports/20261231-m02/run-01/`
+- **M03 生成任务（已完成，mock 模型）**：四角色适配器与结构校验、`POST /api/v1/runs` 入队、worker 领取与租约、重试 10s/60s、预算上限、草稿产出；T03 缺页标记、T04 输入污染、T11 旧租约写回丢弃已覆盖。
+  - 迁移 `0003_m03_runs`（runs / steps / jobs / drafts）
+  - 测试 **78 passed**（M01 36 + M02 21 + M03 21）；证据 `reports/20261231-m03/run-01/`
 - ThinkRail spec graph：`goal-and-requirements.md`、`ARCHITECTURE.md`（draft）。
 
 ## 下一步
 
-1. M03 生成任务：四个 Agent 角色（Research/Content/Review/Analytics）、结构校验、jobs 租约、费用记录、失败恢复；先 mock 再真实模型；补 T03、T04、T11。
-2. M04 内容审核：逐页预览、驳回、修订、发布包导出、回填、指标导入。
-3. M05 模拟交易：买家测试页、事件去重、退款、授权下载。
-4. 补 `.github/workflows` CI；`Agent-Commerce-Starter.zip` 仍未入库。
+1. M04 内容审核：逐页预览、驳回、修订（版本递增 + 旧审批失效）、发布包导出、回填、指标导入（T05、T06、T14）。
+2. M05 模拟交易：买家测试页、事件去重、退款、授权下载（T07–T10、T12、T13）。
+3. M06 联调与放行：完整回归、恢复演练、成本复盘。
+4. 真实模型适配器接入（当前 `MODEL_PROVIDER=mock`）；补 `.github/workflows` CI；`Agent-Commerce-Starter.zip` 仍未入库。
 
 ## 阻塞 / 偏差
 

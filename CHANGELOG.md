@@ -4,6 +4,7 @@
 
 ### Added
 
+- M03 生成任务：四角色 MockProvider 与 Pydantic 契约（含一次格式修复）、`POST/GET /api/v1/runs`、草稿查询、jobs 租约（90s，FOR UPDATE SKIP LOCKED）、重试 10s/60s、预算上限、T03 缺页标记、T04 输入污染按普通文本处理、T11 旧租约写回丢弃；迁移 `0003_m03_runs`；测试 78 passed。
 - M02 商品版本：资料上传（multipart）、PDF 文本解析与页码、同文件去重与存储复用、来源页证据、授权拦截（`sales_not_granted` / `rights_expired` / `evidence_missing`）、商品与版本递增、版本锁定、版本预览；迁移 `0002_m02_catalog`；测试 57 passed。
 - M01 基础服务：FastAPI 应用与 `/health/live`、`/health/ready`（数据库、迁移版本、私有目录、worker 心跳分开展示）。
 - 身份与角色：5 个业务角色权限矩阵（`packages/domain`），`/api/v1/me`、`/api/v1/users`、`PATCH /api/v1/users/{id}/role`、`/api/v1/audit-logs`。

@@ -14,7 +14,7 @@ from siyu_application.settings import Settings, load_settings
 from siyu_domain.errors import AppError, ErrorCode
 from siyu_persistence.session import create_db_engine, create_session_factory
 
-from .routers import assets, health, identity, products, users
+from .routers import assets, health, identity, products, runs, users
 from .trace import current_trace_id, new_trace_id, reset_trace_id, set_trace_id
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -103,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(users.router)
     app.include_router(assets.router)
     app.include_router(products.router)
+    app.include_router(runs.router)
     return app
 
 

@@ -1,0 +1,31 @@
+{
+  "build": "20261231-m03",
+  "run": "run-01",
+  "commit": "（M03 改动提交前记录，基于 7615bde）",
+  "test_clock": "2026-12-31T14:31:00+00:00",
+  "env": {
+    "APP_ENV": "local",
+    "MODEL_PROVIDER": "mock",
+    "PAYMENT_PROVIDER": "mock",
+    "PUBLISH_MODE": "export",
+    "ALLOW_EXTERNAL_SEND": "false",
+    "host_ports": {
+      "API_PORT": 8100,
+      "WEB_PORT": 3100,
+      "DB_PORT": 55434
+    }
+  },
+  "models": {
+    "provider": "mock-provider",
+    "prompt_version": "p0-mock",
+    "note": "M03 未接真实模型"
+  },
+  "inputs": {
+    "fixtures": [
+      "tests/fixtures/sample_a.pdf",
+      "tests/fixtures/sample_d.pdf"
+    ],
+    "migration": "0003_m03_runs"
+  },
+  "generated_at": "2026-12-31T14:31:00+00:00"
+}

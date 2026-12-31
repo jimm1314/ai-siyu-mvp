@@ -73,8 +73,8 @@ def api(migrated_database: str, tmp_path: Path) -> SimpleNamespace:
     with app.state.session_factory() as session:
         session.execute(
             text(
-                "TRUNCATE audit_logs, idempotency_keys, worker_heartbeats, product_assets, "
-                "product_versions, products, asset_pages, assets, users, workspaces, seed_markers"
+                "TRUNCATE audit_logs, idempotency_keys, worker_heartbeats, drafts, steps, jobs, runs, "
+                "product_assets, product_versions, products, asset_pages, assets, users, workspaces, seed_markers"
             )
         )
         session.commit()

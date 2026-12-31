@@ -1,0 +1,122 @@
+[
+  {
+    "case_id": "M03-A01",
+    "name": "创建任务返回 202 queued 并入队 job",
+    "expected": "202 queued + jobs 1 行",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M03-A02",
+    "name": "写请求必须带 Idempotency-Key；非 operator 403",
+    "expected": "422 idempotency_key_required / 403",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_run_requires_idempotency_key_and_operator_role"
+  },
+  {
+    "case_id": "M03-A03",
+    "name": "相同输入摘要复用已有 run，不重复付费",
+    "expected": "200 deduplicated=true 同一 run_id，runs 仅 1 行",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M03-A04",
+    "name": "worker 跑通 research→content→review 并产出草稿",
+    "expected": "succeeded，steps 3 条，cost_fen=100，draft 4 页 slides",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M03-A05",
+    "name": "步骤记录 prompt_version / model / cost_fen",
+    "expected": "每步 p0-mock / mock-provider / 20·60·20",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "logs/e2e.log"
+  },
+  {
+    "case_id": "M03-A06",
+    "name": "T03 缺页：标记缺失页且引用不落在缺失页",
+    "expected": "warnings 含 missing_source_pages:2，claims 不含第 2 页，review=needs_review",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_t03_missing_page_is_flagged_and_not_cited"
+  },
+  {
+    "case_id": "M03-A07",
+    "name": "T04 输入污染：当普通文本、无自动审批/外发/收款",
+    "expected": "warnings 含 prompt_injection_detected，draft 仍为 draft，无 approved 记录",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_t04_injected_text_is_plain_text_without_auto_actions"
+  },
+  {
+    "case_id": "M03-A08",
+    "name": "Review 命中硬性拦截（绝对化承诺）→ 不产出草稿",
+    "expected": "run blocked，error.code=review_blocked，drafts 0 行",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_forbidden_claim_blocks_draft"
+  },
+  {
+    "case_id": "M03-A09",
+    "name": "预算上限：超预算暂停",
+    "expected": "run failed error.code=budget_exceeded，recoverable=false，无草稿",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_budget_exceeded_stops_run_without_draft"
+  },
+  {
+    "case_id": "M03-A10",
+    "name": "暂时失败重试 10s / 60s，第三次 failed",
+    "expected": "next_attempt_at 间隔 10s、60s；第三次 failed，error.code=model_unavailable，recoverable=true",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_runs.py::test_transient_error_retries_with_backoff_then_fails"
+  },
+  {
+    "case_id": "M03-A11",
+    "name": "T11 进程恢复：旧租约写回被丢弃",
+    "expected": "旧 lease 写回返回 lease_lost，无步骤/草稿写入；新 lease 成功",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_leases.py::test_t11_stale_lease_writeback_is_discarded"
+  },
+  {
+    "case_id": "M03-A12",
+    "name": "租约过期即使未回收也不能写回",
+    "expected": "lease_lost",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_leases.py::test_expired_lease_cannot_write_back_even_without_reclaim"
+  },
+  {
+    "case_id": "M03-A13",
+    "name": "回收超过最大次数的任务置 failed",
+    "expected": "job.status=failed，last_error=lease_expired_max_attempts",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m03_leases.py::test_reclaim_marks_failed_after_max_attempts"
+  },
+  {
+    "case_id": "M03-A14",
+    "name": "四角色结构校验（含 Analytics 数据不足如实说明）",
+    "expected": "schema 校验通过；Analytics sample_size=0 且 limitation 声明不能推断",
+    "actual": "符合",
+    "status": "pass",
+    "evidence_path": "tests/unit/test_model_provider.py"
+  },
+  {
+    "case_id": "M03-A15",
+    "name": "容器内测试",
+    "expected": "78 passed（M01 36 + M02 21 + M03 21）",
+    "actual": "78 passed",
+    "status": "pass",
+    "evidence_path": "logs/pytest-container.log"
+  }
+]

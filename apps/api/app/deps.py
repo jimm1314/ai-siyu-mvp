@@ -32,4 +32,6 @@ def _bearer_token(request: Request) -> str | None:
 
 
 def get_principal(request: Request, session: Session = Depends(get_session)) -> Principal:
-    return authenticate(session, _bearer_token(request))
+    settings = request.app.state.settings
+    allow_demo = bool(settings.is_local and settings.demo_tokens_enabled)
+    return authenticate(session, _bearer_token(request), allow_demo_tokens=allow_demo)

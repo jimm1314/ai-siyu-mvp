@@ -1,0 +1,82 @@
+[
+  {
+    "case_id": "M06-A01",
+    "name": "T01 正常链路完整串行回归（样本 A）",
+    "expected": "上传→锁定→四角色生成(100分)→审核→导出4张1080×1440 PNG/8文件ZIP→回填→指标隔离→下单付款→下载sha256一致→退款后403无字节→审计完整脱敏",
+    "actual": "符合（test_t01_full_lifecycle_sample_a 通过）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_e2e_t01.py"
+  },
+  {
+    "case_id": "M06-A02",
+    "name": "T01 服务重启持久化验证",
+    "expected": "重建应用实例后，商品版本、已确认发布记录、私有存储 ZIP、已退款订单与审计日志均完整可读",
+    "actual": "符合（test_t01_restart_persistence_simulation 通过）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_e2e_t01.py"
+  },
+  {
+    "case_id": "M06-A03",
+    "name": "T15 备份恢复专项演练（PostgreSQL 16.16 隔离还原并抽查样本 A）",
+    "expected": "隔离还原后 orders=2(paid/refunded)、entitlements=2(active/revoked)、交付文件 21245 字节 sha256 一致、隔离 API 下载 paid 200 / refunded 403 且 0 字节",
+    "actual": "符合（test_t15_backup_restore_sample_a_consistency 通过）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_t15_backup_restore.py"
+  },
+  {
+    "case_id": "M06-A04",
+    "name": "T16 生产与预发路由清单隔离",
+    "expected": "prod/staging 路由与 OpenAPI 不含 /api/v1/test/*，实发返回 404；路由内 _ensure_local 双保险拦截",
+    "actual": "符合（prod/staging/inner_guard 3 项用例通过）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_t16_env_isolation.py"
+  },
+  {
+    "case_id": "M06-A05",
+    "name": "T16 生产环境拒绝演示令牌触发查询或交付",
+    "expected": "即使库中残留 seed_demo 用户，prod(demo_tokens_enabled=false) 下全部 5 个 DEMO_TOKENS 访问 /me、/orders/{id}/deliveries、/entitlements/{id}/download 均返回 401；真实生产令牌正常",
+    "actual": "符合（authenticate/get_principal 已补齐 allow_demo_tokens 守卫并通过测试）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_t16_env_isolation.py"
+  },
+  {
+    "case_id": "M06-A06",
+    "name": "T16 启动自检阻止全部危险生产/预发配置",
+    "expected": "7 组危险组合（mock 支付、prod mock 模型、demo_tokens_enabled=true、allow_external_send=true）均在 create_app 抛 RuntimeError",
+    "actual": "符合（7 组参数化用例全过）",
+    "status": "pass",
+    "evidence_path": "tests/integration/test_m06_t16_env_isolation.py"
+  },
+  {
+    "case_id": "M06-A07",
+    "name": "空库 Alembic 迁移升降级往返验证",
+    "expected": "upgrade head -> current(0005_m05_trade) -> downgrade base -> upgrade head 全部成功",
+    "actual": "符合（0005_m05_trade (head)）",
+    "status": "pass",
+    "evidence_path": "logs/migration-roundtrip.log"
+  },
+  {
+    "case_id": "M06-A08",
+    "name": "后端全量回归测试（含 PG 16.16 真实备份/恢复）",
+    "expected": "全部单元与集成测试通过，无失败、无跳过",
+    "actual": "150 passed, 0 failed, 0 skipped",
+    "status": "pass",
+    "evidence_path": "logs/pytest-m06.log"
+  },
+  {
+    "case_id": "M06-A09",
+    "name": "Mock 成本复盘与 T01–T16 证据汇总脚本",
+    "expected": "输出 research(20)+content(60)+review(20)=100分/篇拆解及 T01–T16 16/16 归档矩阵",
+    "actual": "符合（已输出 logs/cost-eval-summary.md）",
+    "status": "pass",
+    "evidence_path": "logs/cost-eval-summary.md"
+  },
+  {
+    "case_id": "M06-A10",
+    "name": "部署说明、回滚手册与值班处置卡完备性",
+    "expected": "覆盖 05.1/05.2/05.3/06.4 全部要求，无密钥与本机路径泄漏",
+    "actual": "符合（docs/DEPLOYMENT_AND_ROLLBACK.md 已审校）",
+    "status": "pass",
+    "evidence_path": "docs/DEPLOYMENT_AND_ROLLBACK.md"
+  }
+]

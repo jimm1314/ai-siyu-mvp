@@ -2,7 +2,7 @@
 
 > 小红书、抖音等平台的备考资料运营 MVP。
 
-当前状态：**V0.1 设计基线已完成，代码从 M01 开始实现。真实发布和真实收款保持关闭。**
+当前状态：**M01–M06 本地模拟基线已全部完成（T01–T16 16/16 模拟基线通过，150 项后端测试全绿）。真实模型、真实发布与真实收款保持关闭。**
 
 ## 项目简介
 
@@ -47,9 +47,9 @@ docs                      # 工程约定与飞书文档索引
 - [ ] 导入 `Agent-Commerce-Starter.zip` 并跑通示例测试（仓库内仍缺该文件）
 - [x] M02 商品版本（上传/解析/去重、授权拦截 T02、版本递增与锁定、版本预览）
 - [x] M03 生成任务（四角色 mock 适配器、jobs 租约、重试、预算、T03/T04/T11）
-- [x] M04 内容审核（审核/驳回、修订版本递增、发布包 ZIP、T05/T06/T14）
-- [x] M05 模拟交易（下单、支付去重、退款、授权下载、T07–T10/T12/T13）
-- [ ] M06 联调与放行
+- [x] M04 内容审核（审核/驳回、修订版本递增、发布包 ZIP、审核工作台 `/review` 与 `/metrics`、T05/T06/T14）
+- [x] M05 模拟交易（下单、支付去重、退款、授权下载、买家测试页 `/buyer`、T07–T10/T12/T13）
+- [x] M06 联调与放行（本地模拟基线：T01 全链路、T15 备份恢复演练、T16 环境与演示令牌隔离、Mock 成本复盘、部署/回滚与值班手册；真实模型评测与人工效率验证待接入真实模型后执行）
 
 ## 快速开始（本地模拟）
 
@@ -67,4 +67,4 @@ docker compose stop
 本机 3000/8000 被占用时：`API_PORT=8100 WEB_PORT=3100 DB_PORT=55434 docker compose up -d`。
 演示令牌仅本地有效（`local-demo-<role>-token`，role ∈ operator/reviewer/support/finance/admin），非 local 环境启动自检会拒绝。
 
-验收证据：M01 `reports/20261231-m01/run-01/summary.md`；M02 `reports/20261231-m02/run-01/summary.md`；M03 `reports/20261231-m03/run-01/summary.md`；M04 `reports/20261231-m04/run-01/summary.md`；M05 `reports/20261231-m05/run-01/summary.md`。
+验收证据：M01 `reports/20261231-m01/run-01/summary.md`；M02 `reports/20261231-m02/run-01/summary.md`；M03 `reports/20261231-m03/run-01/summary.md`；M04 `reports/20261231-m04/run-01/summary.md`；M05 `reports/20261231-m05/run-01/summary.md`；M06 `reports/20261231-m06/run-01/summary.md`；部署与回滚手册 `docs/DEPLOYMENT_AND_ROLLBACK.md`。

@@ -7,10 +7,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from siyu_application.settings import DEMO_TOKENS
 from siyu_domain.errors import forbidden, unauthenticated
 from siyu_domain.roles import Permission, Role, has_permission, permissions_for
 from siyu_persistence.repositories import UserRepository, hash_token
 
+_DEMO_TOKEN_VALUES = frozenset(DEMO_TOKENS.values())
 
 @dataclass(frozen=True)
 class Principal:
@@ -38,9 +40,16 @@ class Principal:
         }
 
 
-def authenticate(session: Session, bearer_token: str | None) -> Principal:
+def authenticate(
+    session: Session,
+    bearer_token: str | None,
+    *,
+    allow_demo_tokens: bool = True,
+) -> Principal:
     if not bearer_token:
         raise unauthenticated()
+    if not allow_demo_tokens and bearer_token in _DEMO_TOKEN_VALUES:
+        raise unauthenticated("当前环境禁止使用演示令牌")
     user = UserRepository(session).get_by_token_hash(hash_token(bearer_token))
     if user is None or user.status != "active":
         raise unauthenticated()

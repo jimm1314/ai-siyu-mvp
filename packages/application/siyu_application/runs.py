@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from siyu_adapters.model import PROMPT_VERSION
-from siyu_domain.errors import AppError, ErrorCode, not_found
+from siyu_domain.errors import AppError, ErrorCode, forbidden, not_found
 from siyu_domain.roles import Permission
 from siyu_persistence.models import Draft, Job, ProductVersion, Run, Step
 from siyu_persistence.repositories import AuditRepository, utcnow
@@ -34,6 +34,8 @@ def _run_dict(run: Run) -> dict:
         "cost_fen": run.cost_fen,
         "budget_fen": run.budget_fen,
         "trace_id": run.trace_id,
+        "created_at": run.created_at.isoformat() if run.created_at else None,
+        "updated_at": run.updated_at.isoformat() if run.updated_at else None,
         "error": (
             {
                 "code": run.error_code,
@@ -44,7 +46,6 @@ def _run_dict(run: Run) -> dict:
             else None
         ),
     }
-
 
 def create_run(
     session: Session,
@@ -204,3 +205,25 @@ def get_draft(session: Session, principal: Principal, run_id: uuid.UUID) -> dict
         "warnings": draft.warnings,
         "content": draft.content,
     }
+
+
+def list_runs(
+    session: Session,
+    principal: Principal,
+    *,
+    status: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """任务队列列表：运营、审核人或管理员可见本工作空间任务（按创建时间倒序）。"""
+    if not (
+        principal.can(Permission.DRAFT_EDIT)
+        or principal.can(Permission.REVIEW_APPROVE)
+        or principal.can(Permission.AUDIT_READ)
+    ):
+        raise forbidden("当前角色无权查看生成任务")
+    stmt = select(Run).where(Run.workspace_id == principal.workspace_id)
+    if status:
+        stmt = stmt.where(Run.status == status.strip())
+    stmt = stmt.order_by(Run.created_at.desc(), Run.id).limit(max(1, min(limit, 200)))
+    runs = session.scalars(stmt).all()
+    return [_run_dict(run) for run in runs]

@@ -27,18 +27,16 @@
 ## 下一步（依赖外部条件或负责人确认）
 
 1. 确认真实模型提供方并接入真实模型适配器（当前 `MODEL_PROVIDER=mock`），随后执行 A–E × 3 = 15 次真实模型评测、生成质量评分（>=85）与 5 组人工效率对比。
-2. 将纯 Python PNG 占位图卡（`template-block-v1`）替换为支持中文字形排版的浏览器/模板渲染。
-3. 放入 `Agent-Commerce-Starter.zip` 至 `examples/local-demo/` 并跑通示例 8 项测试。
-4. 负责人确认技术偏差（`PyMuPDF → pypdf`、`uv + uv.lock`）与真实渠道准入；确认前真实发布、真实收款、外部发送保持关闭。
+2. 负责人确认技术偏差（`PyMuPDF → pypdf`、`uv + uv.lock`）与真实渠道准入；确认前真实发布、真实收款、外部发送保持关闭。
 
 ## 阻塞 / 偏差
 
 - 本机 3000/8000 被其他项目容器占用：本地演示用 `API_PORT=8100 WEB_PORT=3100 DB_PORT=55434`。
 - 分册 10 规划用 PyMuPDF；本环境 PyMuPDF 轮子下载超时，M02 改用 **pypdf 7.4.2**（接口隔离在 `adapters/siyu_adapters/parser.py`），待负责人确认是否接受。
 - 真实模型提供方未定（当前 `MODEL_PROVIDER=mock`）。
-- `Agent-Commerce-Starter.zip` 未提供，`examples/local-demo/` 仍为空。
-## 常用命令
+- 分册 10 提及的 `Agent-Commerce-Starter.zip` 经确认不存在；本项目已直接实现完整正式架构，不再保留 `examples/local-demo/`。
 
+## 常用命令
 ```bash
 cp .env.example .env
 docker compose up -d db

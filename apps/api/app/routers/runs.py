@@ -11,8 +11,7 @@ from sqlalchemy.orm import Session
 
 from siyu_application.idempotency import request_fingerprint
 from siyu_application.identity import Principal
-from siyu_application.runs import create_run, get_draft, get_run
-
+from siyu_application.runs import create_run, get_draft, get_run, list_runs
 from ..deps import get_principal, get_session, get_trace_id
 
 router = APIRouter(prefix="/api/v1", tags=["runs"])
@@ -59,6 +58,20 @@ def post_run(
     session.commit()
     return JSONResponse(status_code=status, content={"trace_id": trace_id, **payload})
 
+
+
+@router.get("/runs")
+def get_runs(
+    status: str | None = None,
+    limit: int = 50,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+    trace_id: str = Depends(get_trace_id),
+) -> dict:
+    return {
+        "trace_id": trace_id,
+        "items": list_runs(session, principal, status=status, limit=limit),
+    }
 
 @router.get("/runs/{run_id}")
 def get_run_detail(

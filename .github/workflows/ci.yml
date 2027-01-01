@@ -107,15 +107,17 @@ jobs:
           set -euo pipefail
           if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
             sudo apt-get update
-            if ! sudo apt-get install -y postgresql-client-16; then
+            if ! sudo apt-get install -y postgresql-client-16 fonts-wqy-zenhei; then
               # 默认源没有 16 时改用 PGDG 源
               sudo install -d /usr/share/postgresql-common/pgdg
               sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
               . /etc/os-release
               echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
               sudo apt-get update
-              sudo apt-get install -y postgresql-client-16
+              sudo apt-get install -y postgresql-client-16 fonts-wqy-zenhei
             fi
+          else
+            sudo apt-get update && sudo apt-get install -y fonts-wqy-zenhei
           fi
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
           /usr/lib/postgresql/16/bin/pg_dump --version

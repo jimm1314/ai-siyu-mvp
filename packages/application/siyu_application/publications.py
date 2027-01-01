@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from siyu_adapters.cards import RENDERER, render_card
-from siyu_domain.errors import AppError, ErrorCode, not_found, version_conflict
+from siyu_domain.errors import AppError, ErrorCode, forbidden, not_found, version_conflict
 from siyu_domain.roles import Permission
 from siyu_domain.rights import Rights, evaluate_sales_rights
 from siyu_persistence.models import (
@@ -451,3 +451,78 @@ def get_publication(session: Session, principal: Principal, publication_id: uuid
     if publication is None:
         raise not_found("发布记录不存在或不在当前工作空间")
     return _publication_payload(publication)
+
+
+def _require_publication_read(principal: Principal) -> None:
+    if not (
+        principal.can(Permission.DRAFT_EDIT)
+        or principal.can(Permission.PUBLICATION_EXPORT)
+        or principal.can(Permission.REVIEW_APPROVE)
+    ):
+        raise forbidden("当前角色无权查看或下载发布包")
+
+
+def list_publications(
+    session: Session,
+    principal: Principal,
+    *,
+    draft_id: uuid.UUID | None = None,
+    status: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """发布记录列表：按创建时间倒序，支持按草稿与状态筛选。"""
+    _require_publication_read(principal)
+    stmt = select(Publication).where(Publication.workspace_id == principal.workspace_id)
+    if draft_id is not None:
+        stmt = stmt.where(Publication.draft_id == draft_id)
+    if status:
+        stmt = stmt.where(Publication.status == status.strip())
+    stmt = stmt.order_by(Publication.created_at.desc(), Publication.id).limit(
+        max(1, min(limit, 200))
+    )
+    return [_publication_payload(pub) for pub in session.scalars(stmt).all()]
+
+
+def read_publication_package(
+    session: Session,
+    storage,
+    principal: Principal,
+    publication_id: uuid.UUID,
+) -> tuple[bytes, str]:
+    """读取已导出发布包 ZIP 字节。"""
+    _require_publication_read(principal)
+    publication = session.scalar(
+        select(Publication).where(
+            Publication.id == publication_id,
+            Publication.workspace_id == principal.workspace_id,
+        )
+    )
+    if publication is None or not publication.package_key:
+        raise not_found("发布包不存在或不在当前工作空间")
+    try:
+        data = storage.read_bytes(publication.package_key)
+    except FileNotFoundError as exc:
+        raise not_found("发布包文件缺失") from exc
+    except OSError as exc:
+        raise AppError(503, ErrorCode.DEPENDENCY_UNAVAILABLE, "私有存储暂时不可用", retryable=True) from exc
+    filename = f"publication-{str(publication.id)[:8]}.zip"
+    return data, filename
+
+
+def read_publication_card(
+    session: Session,
+    storage,
+    principal: Principal,
+    publication_id: uuid.UUID,
+    index: int,
+) -> bytes:
+    """从已导出发布包 ZIP 中提取第 1..4 页 PNG 图卡字节。"""
+    if index not in SLIDE_INDICES:
+        raise AppError(422, ErrorCode.VALIDATION_FAILED, "图卡页码只允许 1 到 4")
+    package_bytes, _ = read_publication_package(session, storage, principal, publication_id)
+    entry_name = f"{index:02d}.png"
+    try:
+        with zipfile.ZipFile(io.BytesIO(package_bytes), "r") as archive:
+            return archive.read(entry_name)
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise not_found(f"发布包中缺少 {entry_name}") from exc

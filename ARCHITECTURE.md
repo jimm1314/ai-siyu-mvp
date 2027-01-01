@@ -22,10 +22,9 @@ parent: goal-and-requirements
 - **数据约定**：UUID、UTC、金额整数分并单列币种；对外更新传 `version`，条件更新影响 0 行返回 409；`workspace_id` 从已认证身份派生，所有跨表关联校验同一工作空间。
 - **幂等**：写请求带 `Idempotency-Key`；同工作空间同路由同键同请求体返回原结果，同键不同参返回 409。
 - **文件**：先写临时对象并校验摘要再引用正式对象；开发期私有目录，试运营私有 OSS。
-- **本地示例与正式系统分离**：starter 放 `examples/local-demo/`，独立依赖与 SQLite，正式系统不依赖其数据或模块。
-- **买家测试页取数**：浏览器只访问同源 `/gateway/*`，由 Next.js Route Handler 注入本地演示令牌（`API_TOKEN`，默认 operator）转发 FastAPI，只放行商品/版本/测试下单/测试支付/订单/交付/下载 7 类路径。路径避开 `/api/*`：`next.config.ts` 的 `/api/:path*` 重写在动态路由之前匹配，且重写目标在构建期固定。
-- **运营审核工作台取数**：`/review`（待审队列）、`/review/[draftId]`（逐页预览、审核、修订、发布回填）、`/metrics`（指标导入与汇总）。浏览器写操作走同源 `/review-gateway/*`，由 Route Handler 按 `x-demo-role`（operator / reviewer）注入对应演示令牌并转发 FastAPI，只在 `NEXT_PUBLIC_APP_ENV=local|test` 生效；白名单仅放行 drafts / review / revise / publications / metrics 与只读商品接口。待审队列依赖只读接口 `GET /api/v1/drafts`（operator 或 reviewer 可见，跨工作空间不可见）。
-
+- **直接交付正式架构**：不依赖外部单进程 SQLite 教学示例（分册 10 提及的 starter 压缩包已确认不存在），全部能力直接在 `apps/` 与 `packages/` 中实现与测试。
+- **买家测试页取数**：浏览器只访问同源 `/gateway/*`，由 Next.js Route Handler 注入本地演示令牌（`API_TOKEN`，默认 operator）转发 FastAPI，只在 `NEXT_PUBLIC_APP_ENV=local|test` 生效，只放行买家流程路径。路径避开 `/api/*`：`next.config.ts` 的 `/api/:path*` 重写在动态路由之前匹配，且重写目标在构建期固定。
+- **运营管理台取数**：统一导航壳覆盖 `/`（总览）、`/assets`（资料上传与授权）、`/products`（商品与版本锁定）、`/runs`（生成任务与费用）、`/review` 与 `/review/[draftId]`（逐页审核、修订、中文图卡预览与发布回填）、`/orders`（脱敏订单、补发与退款）、`/metrics`（指标导入与汇总）、`/settings`（角色与审计日志）。浏览器端请求走同源 `/review-gateway/*`，由 Route Handler 按 `x-demo-role`（operator / reviewer / support / finance / admin）注入对应演示令牌转发 FastAPI，只在 `NEXT_PUBLIC_APP_ENV=local|test` 生效。
 ## 数据模型边界
 
 `assets`（sha256、object_key、rights、expires_at、evidence_key）↔ `product_assets` ↔ `product_versions`（revision、file_hash、status）；`runs` → `steps`；`drafts` → `reviews`；发布唯一键为工作空间、渠道、账号、草稿与修订号；`orders` / `order_items` / `payment_events` / `entitlements` / `deliveries` / `metrics` 各自按渠道、事件号、权益类型与观察窗口去重。支付状态与交付状态分开存储。

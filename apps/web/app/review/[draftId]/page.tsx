@@ -1,62 +1,23 @@
 import Link from "next/link";
 
-import { loadCatalog, loadDraft, loadPublication, type DraftDetail } from "@/lib/admin";
+import { Badge } from "@/components/Badge";
+import {
+  loadCatalog,
+  loadDraft,
+  loadPublication,
+  loadPublications,
+  type PublicationDetail,
+} from "@/lib/admin";
+import { DRAFT_STATUS_META, formatTime, shortId } from "@/lib/format";
 
-import styles from "../review.module.css";
-
+import DraftPreviewPane from "./DraftPreviewPane";
 import DraftWorkbench from "./DraftWorkbench";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: "待审",
-  approved: "已通过",
-  rejected: "已驳回",
+export const metadata = {
+  title: "草稿审核与发布",
 };
-
-const STATUS_CLASS: Record<string, string> = {
-  draft: styles.badgeDraft,
-  approved: styles.badgeApproved,
-  rejected: styles.badgeRejected,
-};
-
-function formatTime(value: string | null): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
-}
-
-function slidesOf(draft: DraftDetail) {
-  const byIndex = new Map<number, { heading: string; text: string }>();
-  for (const slide of draft.content.slides ?? []) {
-    if (slide && typeof slide.index === "number") {
-      byIndex.set(slide.index, { heading: slide.heading ?? "", text: slide.text ?? "" });
-    }
-  }
-  return [1, 2, 3, 4].map((index) => ({
-    index,
-    heading: byIndex.get(index)?.heading ?? "",
-    text: byIndex.get(index)?.text ?? "",
-  }));
-}
-
-function BackLink() {
-  return (
-    <nav className={styles.nav}>
-      <Link className={styles.navLink} href="/review">
-        ← 返回待审队列
-      </Link>
-      <Link className={styles.navLink} href="/metrics">
-        指标导入与汇总
-      </Link>
-    </nav>
-  );
-}
 
 export default async function DraftDetailPage({
   params,
@@ -71,217 +32,207 @@ export default async function DraftDetailPage({
   const draftResult = await loadDraft(draftId);
   if (!draftResult.ok) {
     return (
-      <main className={styles.page}>
-        <div className={styles.banner}>
-          本地模拟环境 · 真实发布与真实收款保持关闭 · 不发送外部消息
-        </div>
-        <div className={styles.head}>
+      <>
+        <header className="page-head">
           <div>
-            <h1 className={styles.title}>草稿详情</h1>
-            <p className={styles.sub}>
-              草稿 <span className={styles.mono}>{draftId}</span>
+            <p className="page-eyebrow">Review Workbench</p>
+            <h1 className="page-title">草稿详情</h1>
+            <p className="page-sub">
+              草稿 <span className="mono">{draftId}</span>
             </p>
           </div>
-          <BackLink />
-        </div>
-        <section className={styles.section}>
-          <div className={styles.noticeErr}>
-            无法读取草稿：{draftResult.message}（<span className={styles.mono}>{draftResult.code}</span>
-            ，HTTP {draftResult.status}）。请确认草稿 ID 正确且 api 服务已启动。
+          <div className="page-actions">
+            <Link className="btn btn-ghost" href="/review">
+              ← 返回待审队列
+            </Link>
           </div>
-        </section>
-      </main>
+        </header>
+
+        <div className="notice notice-err" role="alert">
+          无法读取草稿：{draftResult.message}（<span className="mono">{draftResult.code}</span>，HTTP{" "}
+          {draftResult.status}）。请确认草稿 ID 正确且 api 服务已启动。
+        </div>
+      </>
     );
   }
 
   const draft = draftResult.data;
-  const catalog = await loadCatalog();
+  const [catalog, draftPubsRes, explicitPubRes] = await Promise.all([
+    loadCatalog(),
+    loadPublications({ draftId: draft.draft_id, limit: 20 }),
+    publicationId ? loadPublication(publicationId) : Promise.resolve(null),
+  ]);
+
   const entry = catalog.get(draft.product_version_id);
-  const publicationResult = publicationId ? await loadPublication(publicationId) : null;
-  const initialPublication = publicationResult && publicationResult.ok ? publicationResult.data : null;
-  const slides = slidesOf(draft);
-  const titles = draft.content.titles ?? [];
-  const tags = draft.content.tags ?? [];
+  const draftPublications: PublicationDetail[] = draftPubsRes.ok ? draftPubsRes.data.items : [];
+
+  // 优先地址栏指定的 publication，否则自动加载该草稿最新一次已导出的发布记录（刷新不丢失）
+  const initialPublication: PublicationDetail | null =
+    explicitPubRes && explicitPubRes.ok
+      ? explicitPubRes.data
+      : (draftPublications[0] ?? null);
+
+  const statusMeta = DRAFT_STATUS_META[draft.status] ?? {
+    label: draft.status,
+    tone: "muted" as const,
+  };
   const claims = draft.content.claims ?? [];
   const agentReview = draft.content.review;
   const findings = agentReview?.findings ?? [];
 
   return (
-    <main className={styles.page}>
-      <div className={styles.banner}>
-        本地模拟环境 · 真实发布与真实收款保持关闭 · 不发送外部消息
-      </div>
-
-      <div className={styles.head}>
+    <>
+      <header className="page-head">
         <div>
-          <h1 className={styles.title}>草稿详情与审核</h1>
-          <p className={styles.sub}>
-            逐页预览 → 审核人批准 / 驳回 → 运营修订或导出发布包 → 回填提交结果。时间均为北京时间。
+          <p className="page-eyebrow">Review & Export Studio · 北京时间</p>
+          <div className="actions-row" style={{ gap: 10 }}>
+            <h1 className="page-title">{draft.content.titles?.[0] || "草稿审核与发布"}</h1>
+            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+            <Badge tone="muted">
+              r{draft.revision}
+              {draft.approved_revision !== null ? ` · 已批 r${draft.approved_revision}` : ""}
+            </Badge>
+          </div>
+          <p className="page-sub">
+            {entry
+              ? `${entry.productTitle} · 第 ${entry.versionRevision} 版（${entry.versionStatus}）`
+              : `商品版本 ${shortId(draft.product_version_id)}`}
+            {" · "}创建于 <span className="tabular">{formatTime(draft.created_at)}</span>
           </p>
         </div>
-        <BackLink />
-      </div>
+        <div className="page-actions">
+          <Link className="btn btn-ghost" href="/review">
+            ← 返回待审队列
+          </Link>
+          <Link className="btn btn-ghost" href="/metrics">
+            转化复盘
+          </Link>
+        </div>
+      </header>
 
-      <section className={styles.section}>
-        <div className={styles.card}>
-          <div className={styles.metaGrid}>
-            <div>
-              <div className={styles.metaLabel}>状态</div>
-              <div className={styles.metaValue}>
-                <span className={STATUS_CLASS[draft.status] ?? styles.badgeNeutral}>
-                  {STATUS_LABELS[draft.status] ?? draft.status}
-                </span>
-              </div>
+      {/* 元数据摘要条 */}
+      <section className="card card-compact" aria-label="草稿元数据">
+        <div className="kv-grid">
+          <div>
+            <div className="kv-label">草稿 ID</div>
+            <div className="kv-value">
+              <span className="mono">{draft.draft_id}</span>
             </div>
-            <div>
-              <div className={styles.metaLabel}>当前修订 / 批准修订</div>
-              <div className={styles.metaValue}>
-                r{draft.revision} / {draft.approved_revision === null ? "—" : `r${draft.approved_revision}`}
-              </div>
+          </div>
+          <div>
+            <div className="kv-label">来源任务 run_id</div>
+            <div className="kv-value">
+              <span className="mono">{draft.run_id}</span>
             </div>
-            <div>
-              <div className={styles.metaLabel}>商品 / 版本</div>
-              <div className={styles.metaValue}>
-                {entry ? `${entry.productTitle} · 第 ${entry.versionRevision} 版（${entry.versionStatus}）` : draft.product_version_id}
-              </div>
+          </div>
+          <div>
+            <div className="kv-label">当前修订 / 批准修订</div>
+            <div className="kv-value tabular">
+              r{draft.revision} / {draft.approved_revision === null ? "未批准" : `r${draft.approved_revision}`}
             </div>
-            <div>
-              <div className={styles.metaLabel}>创建时间</div>
-              <div className={styles.metaValue}>{formatTime(draft.created_at)}</div>
-            </div>
-            <div>
-              <div className={styles.metaLabel}>草稿 ID</div>
-              <div className={styles.metaValue}>
-                <span className={styles.mono}>{draft.draft_id}</span>
-              </div>
-            </div>
-            <div>
-              <div className={styles.metaLabel}>运行 ID</div>
-              <div className={styles.metaValue}>
-                <span className={styles.mono}>{draft.run_id}</span>
-              </div>
-            </div>
-            <div>
-              <div className={styles.metaLabel}>内容哈希</div>
-              <div className={styles.metaValue}>
-                <span className={styles.mono}>{draft.content_hash}</span>
-              </div>
+          </div>
+          <div>
+            <div className="kv-label">内容哈希 content_hash</div>
+            <div className="kv-value">
+              <span className="mono">{shortId(draft.content_hash, 16)}</span>
             </div>
           </div>
         </div>
-
-        {draft.warnings.length > 0 ? (
-          <div className={styles.noticeInfo} style={{ marginTop: 12 }}>
-            <strong>生成告警（{draft.warnings.length} 条）：</strong>
-            <ul className={styles.claims}>
-              {draft.warnings.map((warning, index) => (
-                <li key={index}>{String(warning)}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
       </section>
 
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>逐页预览</h2>
+      {explicitPubRes && !explicitPubRes.ok ? (
+        <div className="notice notice-err" role="alert">
+          无法读取指定发布记录 {publicationId}：{explicitPubRes.message}（{explicitPubRes.code}）
+        </div>
+      ) : null}
+
+      {/* 双栏工作台：左侧 3:4 手机图文预览 + 右侧来源引用/告警/审批修订发布 */}
+      <div className="workbench-grid">
+        <div className="workbench-left">
+          <DraftPreviewPane draft={draft} />
         </div>
 
-        <div className={styles.form}>
-          <div className={styles.card}>
-            <h3 className={styles.sectionTitle}>标题候选</h3>
-            {titles.length === 0 ? (
-              <p className={styles.hint}>（无标题）</p>
-            ) : (
-              <ul className={styles.titles}>
-                {titles.map((title, index) => (
-                  <li key={index} className={styles.titleItem}>
-                    {title}
-                  </li>
+        <div className="workbench-right">
+          {/* 告警提示 */}
+          {draft.warnings.length > 0 ? (
+            <div className="notice notice-warn" role="note">
+              <strong>生成告警（{draft.warnings.length} 条）</strong>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {draft.warnings.map((warning, idx) => (
+                  <li key={idx}>{String(warning)}</li>
                 ))}
               </ul>
-            )}
-          </div>
+            </div>
+          ) : null}
 
-          <div className={styles.card}>
-            <h3 className={styles.sectionTitle}>正文</h3>
-            <pre className={styles.bodyText}>{draft.content.body ?? ""}</pre>
-          </div>
-
-          <div className={styles.slides}>
-            {slides.map((slide) => (
-              <div key={slide.index} className={styles.slide}>
-                <div className={styles.slideHead}>
-                  <span className={styles.slideIndex}>{slide.index}</span>
-                  <span>{slide.heading || "（未填写小标题）"}</span>
-                </div>
-                <div className={styles.slideText}>{slide.text || "（未填写文案）"}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className={styles.card}>
-            <h3 className={styles.sectionTitle}>标签</h3>
-            {tags.length === 0 ? (
-              <p className={styles.hint}>（无标签）</p>
-            ) : (
-              <div className={styles.chips}>
-                {tags.map((tag, index) => (
-                  <span key={index} className={styles.chip}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className={styles.card}>
-            <h3 className={styles.sectionTitle}>来源引用（claims，不可修订）</h3>
+          {/* 来源引用 claims（不可修订） */}
+          <section className="card card-compact" aria-labelledby="claims-heading">
+            <div className="section-head" style={{ marginBottom: 10 }}>
+              <h2 id="claims-heading" className="section-title" style={{ fontSize: 15 }}>
+                来源引用（claims）
+              </h2>
+              <Badge tone="muted">系统溯源 · 不可修订</Badge>
+            </div>
             {claims.length === 0 ? (
-              <p className={styles.hint}>（无引用）</p>
+              <p className="hint">暂无引用记录。</p>
             ) : (
-              <ul className={styles.claims}>
-                {claims.map((claim, index) => (
-                  <li key={index}>
-                    {claim.page !== undefined ? `第 ${claim.page} 页：` : ""}
-                    {claim.text ?? ""}
+              <ul className="claim-list">
+                {claims.map((claim, idx) => (
+                  <li key={idx} className="claim-item">
+                    <div>
+                      {claim.page !== undefined ? (
+                        <strong className="tabular">第 {claim.page} 页：</strong>
+                      ) : null}
+                      <span>{claim.text ?? "—"}</span>
+                    </div>
                     {claim.source_id ? (
-                      <>
-                        {" "}
-                        <span className={styles.mono}>{claim.source_id.slice(0, 8)}</span>
-                      </>
+                      <span className="mono" style={{ flexShrink: 0 }}>
+                        {shortId(claim.source_id)}
+                      </span>
                     ) : null}
                   </li>
                 ))}
               </ul>
             )}
-          </div>
 
-          <div className={styles.card}>
-            <h3 className={styles.sectionTitle}>Agent 复核结论（不可修订）</h3>
-            <p className={styles.hint}>
-              decision：{agentReview?.decision ?? "—"} · findings：{findings.length} 条
-            </p>
-            {findings.length > 0 ? (
-              <ul className={styles.claims}>
-                {findings.map((finding, index) => (
-                  <li key={index}>{typeof finding === "string" ? finding : JSON.stringify(finding)}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+            <div
+              style={{
+                marginTop: 12,
+                paddingTop: 10,
+                borderTop: "1px solid var(--border)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              <div className="actions-row" style={{ justifyContent: "space-between" }}>
+                <span className="small" style={{ fontWeight: 600 }}>
+                  Agent 复核结论（不可修订）
+                </span>
+                <Badge tone={agentReview?.decision === "pass" ? "ok" : "info"}>
+                  decision: {agentReview?.decision ?? "—"} · {findings.length} 条发现
+                </Badge>
+              </div>
+              {findings.length > 0 ? (
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: "var(--ink-2)" }}>
+                  {findings.map((finding, idx) => (
+                    <li key={idx}>
+                      {typeof finding === "string" ? finding : JSON.stringify(finding)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </section>
+
+          {/* 审核、修订、发布与图卡工作区 */}
+          <DraftWorkbench
+            draft={draft}
+            initialPublication={initialPublication}
+            initialPublications={draftPublications}
+          />
         </div>
-      </section>
-
-      {publicationResult && !publicationResult.ok ? (
-        <section className={styles.section}>
-          <div className={styles.noticeErr}>
-            无法读取发布记录 {publicationId}：{publicationResult.message}（{publicationResult.code}）
-          </div>
-        </section>
-      ) : null}
-
-      <DraftWorkbench draft={draft} initialPublication={initialPublication} />
-    </main>
+      </div>
+    </>
   );
 }

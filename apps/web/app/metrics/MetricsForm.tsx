@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Badge } from "@/components/Badge";
 import { callAdmin } from "@/lib/admin-client";
-
-import styles from "../review/review.module.css";
 
 type Props = { initialWorkId: string };
 
@@ -25,14 +24,15 @@ export default function MetricsForm({ initialWorkId }: Props) {
   const router = useRouter();
   const [workId, setWorkId] = useState(initialWorkId);
   const [windowKey, setWindowKey] = useState<(typeof WINDOWS)[number]>("24h");
-  const [visitors, setVisitors] = useState("0");
-  const [orders, setOrders] = useState("0");
+  const [visitors, setVisitors] = useState("120");
+  const [orders, setOrders] = useState("6");
   const [source, setSource] = useState<(typeof SOURCES)[number]>("channel");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  async function submit() {
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
     const trimmedWorkId = workId.trim();
     if (!trimmedWorkId) {
       setError("work_id 不能为空");
@@ -64,50 +64,61 @@ export default function MetricsForm({ initialWorkId }: Props) {
     });
     setBusy(false);
     if (!result.ok) {
-      setError(`${result.message}（${result.code}）`);
+      setError(`${result.message}（${result.code}，HTTP ${result.status}）`);
       return;
     }
     setInfo(
-      `已导入指标：${result.data.work_id} · ${result.data.window} · 访客 ${result.data.visitors} · 订单 ${result.data.orders} · 来源 ${result.data.source}`,
+      `${result.data.upserted ? "已覆盖更新指标" : "已导入新指标"}：${result.data.work_id} · ${result.data.window} · 访客 ${result.data.visitors} · 订单 ${result.data.orders} · 来源 ${result.data.source}`,
     );
     router.push(`/metrics?work_id=${encodeURIComponent(trimmedWorkId)}`);
     router.refresh();
   }
 
   return (
-    <div className={styles.card}>
-      <h3 className={styles.sectionTitle}>导入指标（运营 operator）</h3>
-      <p className={styles.hint}>
-        同一 work_id、窗口与来源重复导入只保留一行并更新数值；来源为 test 的数据不计入真实转化汇总。
-      </p>
+    <section className="card" aria-labelledby="import-metrics-title">
+      <div className="section-head">
+        <div>
+          <h2 id="import-metrics-title" className="section-title">
+            导入窗口指标（运营 operator）
+          </h2>
+          <p className="section-sub">
+            同一 work_id + 窗口 + 来源重复提交自动 upsert 仅保留一行；测试来源不污染真实转化汇总
+          </p>
+        </div>
+        {source === "test" ? (
+          <Badge tone="accent">source=test · 自动隔离不计真实转化</Badge>
+        ) : (
+          <Badge tone="ok">计入真实转化汇总</Badge>
+        )}
+      </div>
 
       {error ? (
-        <div className={styles.noticeErr} style={{ marginBottom: 10 }}>
+        <div className="notice notice-err" style={{ marginBottom: 12 }} role="alert">
           {error}
         </div>
       ) : null}
       {info ? (
-        <div className={styles.noticeOk} style={{ marginBottom: 10 }}>
+        <div className="notice notice-ok" style={{ marginBottom: 12 }} role="status">
           {info}
         </div>
       ) : null}
 
-      <div className={styles.form}>
-        <div className={styles.row}>
-          <label className={styles.field}>
-            <span className={styles.label}>work_id（作品 / 商品标识）</span>
+      <form className="form-stack" onSubmit={submit}>
+        <div className="form-grid-2">
+          <label className="field">
+            <span className="field-label">work_id（作品 / 发布标识）</span>
             <input
-              className={styles.input}
+              className="input"
               value={workId}
               onChange={(event) => setWorkId(event.target.value)}
               disabled={busy}
-              placeholder="例如 work-1"
+              placeholder="例如：work-xhs-001"
             />
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>观察窗口</span>
+          <label className="field">
+            <span className="field-label">观察窗口 window</span>
             <select
-              className={styles.select}
+              className="select"
               value={windowKey}
               onChange={(event) => setWindowKey(event.target.value as (typeof WINDOWS)[number])}
               disabled={busy}
@@ -121,11 +132,11 @@ export default function MetricsForm({ initialWorkId }: Props) {
           </label>
         </div>
 
-        <div className={styles.row}>
-          <label className={styles.field}>
-            <span className={styles.label}>访客数 visitors</span>
+        <div className="form-grid">
+          <label className="field">
+            <span className="field-label">访客数 visitors</span>
             <input
-              className={styles.input}
+              className="input tabular"
               type="number"
               min={0}
               step={1}
@@ -134,10 +145,10 @@ export default function MetricsForm({ initialWorkId }: Props) {
               disabled={busy}
             />
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>订单数 orders</span>
+          <label className="field">
+            <span className="field-label">订单数 orders</span>
             <input
-              className={styles.input}
+              className="input tabular"
               type="number"
               min={0}
               step={1}
@@ -146,32 +157,27 @@ export default function MetricsForm({ initialWorkId }: Props) {
               disabled={busy}
             />
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>来源 source</span>
+          <label className="field">
+            <span className="field-label">数据来源 source</span>
             <select
-              className={styles.select}
+              className="select"
               value={source}
               onChange={(event) => setSource(event.target.value as (typeof SOURCES)[number])}
               disabled={busy}
             >
-              <option value="channel">channel（渠道回填）</option>
-              <option value="manual">manual（人工录入）</option>
-              <option value="test">test（测试数据，不计入真实转化）</option>
+              <option value="channel">channel（渠道回填 · 真实）</option>
+              <option value="manual">manual（人工录入 · 真实）</option>
+              <option value="test">test（测试演练 · 隔离不计入）</option>
             </select>
           </label>
         </div>
 
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.buttonPrimary}
-            onClick={submit}
-            disabled={busy}
-          >
+        <div className="actions-row">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? "导入中…" : "导入指标并查看汇总"}
           </button>
         </div>
-      </div>
-    </div>
+      </form>
+    </section>
   );
 }

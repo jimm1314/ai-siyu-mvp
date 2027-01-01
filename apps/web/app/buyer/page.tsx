@@ -7,7 +7,7 @@ import BuyerStore from "./BuyerStore";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "买家测试页 · 备考资料小铺",
+  title: "模拟买家店铺 · 备考资料小铺",
 };
 
 export default async function BuyerPage() {
@@ -15,26 +15,21 @@ export default async function BuyerPage() {
 
   return (
     <main className="shop">
-      <div className="env-bar" role="note">
-        <span className="env-dot" aria-hidden="true" />
-        本地模拟环境 · 真实发布与真实收款保持关闭 · 不发送外部消息
-      </div>
-
       <header className="shop-hero">
         <div className="hero-main">
           <div className="shop-mark" aria-hidden="true">
             备
           </div>
           <div>
-            <p className="eyebrow">模拟店铺 · 小红书渠道 · 买家测试页</p>
+            <p className="eyebrow">模拟店铺沙盒 · 小红书渠道 · 买家测试页</p>
             <h1>备考资料小铺</h1>
-            <p className="sub hero-sub">
+            <p className="hero-sub">
               模拟下单 → 模拟支付 → 授权下载 → 退款撤销，完整走一遍买家流程。所有数据只写入本地演示库，不产生真实收款。
             </p>
           </div>
         </div>
         <Link className="back-link" href="/">
-          ← 返回运营工作台
+          ← 返回运营管理台
         </Link>
       </header>
 

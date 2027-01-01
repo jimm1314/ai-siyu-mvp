@@ -20,7 +20,7 @@ from app.main import create_app
 from app.routers.publications import router as publications_router
 from app.routers.review import router as review_router
 from app.seed_demo import seed_demo
-from siyu_adapters.cards import CARD_HEIGHT, CARD_WIDTH, PNG_SIGNATURE, render_card
+from siyu_adapters.cards import CARD_HEIGHT, CARD_WIDTH, PNG_SIGNATURE, RENDERER, render_card
 from siyu_adapters.model import MockModelProvider
 from siyu_application.pipeline import claim_job, execute_run
 from siyu_application.settings import DEMO_TOKENS, load_settings
@@ -258,7 +258,7 @@ def test_prepare_builds_zip_manifest_and_pngs(api4) -> None:
     assert manifest["draft_revision"] == 1
     assert manifest["channel"] == "xiaohongshu"
     assert manifest["account_alias"] == "main-account"
-    assert manifest["renderer"] == "template-block-v1"
+    assert manifest["renderer"] == RENDERER
     assert datetime.fromisoformat(manifest["approved_at"]).tzinfo is not None
     assert set(manifest["files"].keys()) == EXPECTED_CONTENT_FILES
 

@@ -12,8 +12,7 @@ from sqlalchemy.orm import Session
 from siyu_application.delivery import deliver_order, download_entitlement
 from siyu_application.idempotency import execute_idempotent, request_fingerprint
 from siyu_application.identity import Principal
-from siyu_application.orders import get_order_detail, refund_order
-
+from siyu_application.orders import get_order_detail, list_orders, refund_order
 from ..deps import get_principal, get_session, get_trace_id
 
 router = APIRouter(prefix="/api/v1", tags=["orders"])
@@ -24,6 +23,21 @@ class OrderRefundRequest(BaseModel):
 
     reason: str = Field(min_length=1, max_length=500)
 
+
+
+@router.get("/orders")
+def get_orders(
+    status: str | None = None,
+    q: str | None = None,
+    limit: int = 50,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+    trace_id: str = Depends(get_trace_id),
+) -> dict:
+    return {
+        "trace_id": trace_id,
+        "items": list_orders(session, principal, status=status, q=q, limit=limit),
+    }
 
 @router.get("/orders/{order_id}")
 def get_order(

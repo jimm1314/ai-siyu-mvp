@@ -62,6 +62,7 @@ const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
 const DELIVERY_STATUS: Record<string, string> = {
   pending: "待交付",
   delivered: "已交付",
+  succeeded: "交付成功",
   failed: "交付失败",
 };
 
@@ -70,13 +71,13 @@ const ENTITLEMENT_STATUS: Record<string, string> = {
   revoked: "已撤销",
 };
 
-// 没有封面字段，用标题字 + 暖色渐变生成占位；按列表顺序轮换配色，相邻卡片不重色。
+// 与 Warm Editorial Ops Studio 同源的暖莫兰迪封面配色
 const COVER_THEMES = [
-  { a: "#f4e4c1", b: "#e2bf7d", ink: "#6b4b12" },
-  { a: "#e2ecdc", b: "#b7d0ad", ink: "#2f5230" },
-  { a: "#e8e2f4", b: "#c4b6e0", ink: "#43356b" },
-  { a: "#f6e1d9", b: "#e3b4a3", ink: "#6e3325" },
-  { a: "#dde9f0", b: "#a9c6d6", ink: "#274a5c" },
+  { a: "#e3eef2", b: "#b3ced8", ink: "#1d4b58" },
+  { a: "#f6e4db", b: "#e6b9a5", ink: "#8f3d1f" },
+  { a: "#e5efe8", b: "#b7d4c4", ink: "#1f5a44" },
+  { a: "#f5ebd8", b: "#e2c48c", ink: "#764f14" },
+  { a: "#ebe7f3", b: "#c8bee0", ink: "#443766" },
 ];
 
 function coverGlyph(title: string): string {
@@ -98,8 +99,9 @@ function buildSteps(order: OrderView | null): { key: string; label: string; stat
     return base.map((step, index) => ({ ...step, state: index === 0 ? "current" : "todo" }));
   }
   const delivered =
-    order.deliveries.some((delivery) => delivery.status === "delivered") ||
-    order.delivery_status === "delivered";
+    order.deliveries.some(
+      (delivery) => delivery.status === "delivered" || delivery.status === "succeeded",
+    ) || order.delivery_status === "delivered";
   const states: StepState[] = ["done", "done", "todo", "todo", "todo"];
   if (order.status === "pending") {
     states[2] = "current";
@@ -336,7 +338,9 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
       return;
     }
     pushLog(
-      res.data.status === "refunded" ? "退款完成：订单已退款，下载权益已撤销（T12）" : `退款事件结果：${res.data.result}`,
+      res.data.status === "refunded"
+        ? "退款完成：订单已退款，下载权益已撤销（T12）"
+        : `退款事件结果：${res.data.result}`,
       "warn",
     );
     await refreshOrder(order.order_id);
@@ -450,16 +454,21 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
           <section className="shelf" aria-labelledby="shelf-title">
             <div className="section-head">
               <div>
-                <h2 id="shelf-title">在售商品</h2>
-                <p className="section-sub">
-                  共 {products.length} 个商品 · {lockedCount} 个已上架版本
+                <h2 id="shelf-title" className="section-title">
+                  在售商品
+                </h2>
+                <p className="section-sub tabular">
+                  共 {products.length} 个商品 · {lockedCount} 个已锁定可售版本
                 </p>
               </div>
               <span className="section-tag">模拟店铺</span>
             </div>
 
             {products.length === 0 ? (
-              <p className="empty">还没有商品。运营创建商品并锁定版本后会出现在这里。</p>
+              <div className="empty-box">
+                <p className="empty-box-title">还没有商品</p>
+                <span>运营创建商品并锁定版本后会出现在这里。</span>
+              </div>
             ) : null}
 
             {products.map((product, index) => {
@@ -480,7 +489,7 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
                   <div className="product-body">
                     <div className="product-head">
                       <h3>{product.title}</h3>
-                      <span className={`chip ${onSale ? "chip-ok" : "chip-muted"}`}>
+                      <span className={`badge ${onSale ? "badge-ok" : "badge-muted"}`}>
                         {onSale ? "在售" : "未上架"}
                       </span>
                     </div>
@@ -493,7 +502,7 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
                           return (
                             <li className="version-row" key={version.product_version_id}>
                               <div>
-                                <div className="version-meta">
+                                <div className="version-meta tabular">
                                   第 {version.revision} 版 ·{" "}
                                   {locked ? (
                                     <span className="ok">已锁定 · 可售</span>
@@ -508,14 +517,16 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
                               {locked ? (
                                 <button
                                   type="button"
-                                  className="btn btn-primary"
+                                  className="btn btn-primary btn-lg"
                                   disabled={busy !== null}
                                   onClick={() => handleBuy(version)}
                                 >
-                                  {busy === `buy-${version.product_version_id}` ? "下单中…" : "立即购买"}
+                                  {busy === `buy-${version.product_version_id}`
+                                    ? "下单中…"
+                                    : "立即购买"}
                                 </button>
                               ) : (
-                                <span className="chip chip-warn">未上架</span>
+                                <span className="badge badge-warn">未上架</span>
                               )}
                             </li>
                           );
@@ -545,10 +556,11 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
             <span className="panel-hint">本地模拟</span>
           </div>
 
-          <label className="field" htmlFor="buyer-id">
-            <span>买家 ID（下载时按此校验）</span>
+          <label className="field" htmlFor="buyer-id" style={{ marginBottom: 14 }}>
+            <span className="field-label">买家 ID（下载时按此校验）</span>
             <input
               id="buyer-id"
+              className="input"
               value={buyerId}
               onChange={(event) => setBuyerId(event.target.value)}
               placeholder="buyer-demo-001"
@@ -558,53 +570,33 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
           </label>
 
           {order === null ? (
-            <div className="empty-state">
-              <svg
-                className="empty-icon"
-                viewBox="0 0 24 24"
-                width="30"
-                height="30"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path
-                  d="M6 3.5h9l3.5 3.5v13.5H6z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M8.5 11h7M8.5 14.5h7"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <p className="empty-title">还没有订单</p>
-              <p className="empty-hint">
+            <div className="empty-box">
+              <p className="empty-box-title">还没有订单</p>
+              <span>
                 在左侧选择已上架的版本，点击「立即购买」，这里会显示订单状态、交付记录与操作按钮。
-              </p>
+              </span>
             </div>
           ) : (
-            <div className="order">
-              <div className="order-head">
-                <span className="order-id">订单 {order.order_id.slice(0, 8)}…</span>
-                <span className={`chip chip-${statusMeta?.tone ?? "muted"}`}>
+            <div className="form-stack">
+              <div className="order-head" style={{ marginBottom: 0 }}>
+                <span className="order-id tabular">订单 {order.order_id.slice(0, 8)}…</span>
+                <span className={`badge badge-${statusMeta?.tone ?? "muted"}`}>
                   {statusMeta?.label ?? order.status}
                 </span>
               </div>
 
-              <dl className="kv">
+              <dl className="kv-list">
                 <dt>金额</dt>
-                <dd>{formatPrice(order.amount_fen, order.currency)}</dd>
-                <dt>交付</dt>
+                <dd className="tabular" style={{ fontWeight: 700, color: "var(--accent)" }}>
+                  {formatPrice(order.amount_fen, order.currency)}
+                </dd>
+                <dt>交付状态</dt>
                 <dd>
                   {order.delivery_status
                     ? (DELIVERY_STATUS[order.delivery_status] ?? order.delivery_status)
                     : "—"}
                 </dd>
-                <dt>权益</dt>
+                <dt>权益状态</dt>
                 <dd>
                   {order.entitlement_status
                     ? (ENTITLEMENT_STATUS[order.entitlement_status] ?? order.entitlement_status)
@@ -615,8 +607,9 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
               {order.deliveries.length > 0 ? (
                 <ul className="deliveries">
                   {order.deliveries.map((delivery) => (
-                    <li key={delivery.delivery_id}>
-                      第 {delivery.attempt} 次交付：{DELIVERY_STATUS[delivery.status] ?? delivery.status}
+                    <li key={delivery.delivery_id} className="tabular">
+                      第 {delivery.attempt} 次交付：
+                      {DELIVERY_STATUS[delivery.status] ?? delivery.status}
                       {delivery.sha256 ? ` · sha256 ${delivery.sha256.slice(0, 12)}…` : ""}
                       {delivery.error ? ` · ${delivery.error}` : ""}
                     </li>
@@ -624,7 +617,7 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
                 </ul>
               ) : null}
 
-              <div className="actions">
+              <div className="actions-row">
                 {order.status === "pending" ? (
                   <button
                     type="button"
@@ -668,7 +661,7 @@ export default function BuyerStore({ products }: { products: ShelfProduct[] }) {
                 {order.entitlement_id ? (
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-accent"
                     onClick={handleDownload}
                     disabled={busy !== null}
                   >

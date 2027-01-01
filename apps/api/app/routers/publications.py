@@ -6,7 +6,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -15,9 +15,11 @@ from siyu_application.identity import Principal
 from siyu_application.publications import (
     confirm_publication,
     get_publication,
+    list_publications,
     prepare_publication,
+    read_publication_card,
+    read_publication_package,
 )
-
 from ..deps import get_principal, get_session, get_trace_id
 
 router = APIRouter(prefix="/api/v1", tags=["publications"])
@@ -129,3 +131,55 @@ def get_publication_detail(
         "trace_id": trace_id,
         **get_publication(session, principal, publication_id),
     }
+
+
+@router.get("/publications")
+def get_publications(
+    draft_id: uuid.UUID | None = None,
+    status: str | None = None,
+    limit: int = 50,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+    trace_id: str = Depends(get_trace_id),
+) -> dict:
+    return {
+        "trace_id": trace_id,
+        "items": list_publications(
+            session, principal, draft_id=draft_id, status=status, limit=limit
+        ),
+    }
+
+
+@router.get("/publications/{publication_id}/package")
+def get_publication_package(
+    publication_id: uuid.UUID,
+    request: Request,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+) -> Response:
+    data, filename = read_publication_package(
+        session, request.app.state.storage, principal, publication_id
+    )
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/publications/{publication_id}/cards/{index}")
+def get_publication_card(
+    publication_id: uuid.UUID,
+    index: int,
+    request: Request,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+) -> Response:
+    data = read_publication_card(
+        session, request.app.state.storage, principal, publication_id, index
+    )
+    return Response(
+        content=data,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=60"},
+    )

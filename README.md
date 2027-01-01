@@ -17,7 +17,6 @@
 - 正式前端：Next.js App Router + TypeScript
 - 正式后端：Python 3.12 + FastAPI + Pydantic v2 + SQLAlchemy 2 + Alembic + PostgreSQL
 - 任务：独立 Python worker + PostgreSQL jobs（租约）
-- 本地示例：Agent-Commerce-Starter（单进程 FastAPI + SQLite + 原生 HTML/JS）
 - 部署：Docker Compose（web / api / worker / db）
 
 ## 仓库结构
@@ -36,15 +35,13 @@ evals                     # A–E 样例、模型质量评分器、基线
 tests                     # 跨服务集成与 T01–T16 验收测试
 reports                   # 构建/运行证据（manifest、summary、assertions、steps）
 ops                       # 备份、恢复、发布与回滚脚本
-examples/local-demo       # Agent-Commerce-Starter 示例（待导入）
-docs                      # 工程约定与飞书文档索引
+docs                      # 工程约定、飞书文档索引与部署回滚手册
 ```
 
 ## 当前进度
 
 - [x] 仓库初始化与目录骨架
 - [x] M01 基础服务（健康检查、身份与角色、迁移、种子、worker 心跳、Compose 与 Web 工作台）
-- [ ] 导入 `Agent-Commerce-Starter.zip` 并跑通示例测试（仓库内仍缺该文件）
 - [x] M02 商品版本（上传/解析/去重、授权拦截 T02、版本递增与锁定、版本预览）
 - [x] M03 生成任务（四角色 mock 适配器、jobs 租约、重试、预算、T03/T04/T11）
 - [x] M04 内容审核（审核/驳回、修订版本递增、发布包 ZIP、审核工作台 `/review` 与 `/metrics`、T05/T06/T14）

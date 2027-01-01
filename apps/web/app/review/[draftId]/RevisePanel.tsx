@@ -1,12 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { Badge } from "@/components/Badge";
 import type { DraftDetail, Slide } from "@/lib/admin";
 import { callAdmin, type AdminRole } from "@/lib/admin-client";
-
-import styles from "../review.module.css";
 
 type Props = { draft: DraftDetail; role: AdminRole };
 
@@ -42,18 +41,25 @@ export default function RevisePanel({ draft, role }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [latestDraft, setLatestDraft] = useState<DraftDetail | null>(null);
+  const [loadingLatest, setLoadingLatest] = useState(false);
   const [savedNote, setSavedNote] = useState<{ revision: number; message: string } | null>(null);
+  const preserveOnConflict = useRef(false);
 
   const isOperator = role === "operator";
 
-  // 草稿刷新（修订号或内容哈希变化）后，表单回到最新内容，并清掉上一次的冲突/错误。
+  // 当服务端修订号或内容哈希变化，且非冲突保留模式时，回填最新草稿
   useEffect(() => {
+    if (preserveOnConflict.current) {
+      return;
+    }
     setTitlesText((draft.content.titles ?? []).join("\n"));
     setBody(draft.content.body ?? "");
     setSlides(initialSlides(draft));
     setTagsText((draft.content.tags ?? []).join("，"));
     setError(null);
     setConflict(false);
+    setLatestDraft(null);
   }, [draft.draft_id, draft.revision, draft.content_hash]);
 
   const okMessage = savedNote && savedNote.revision === draft.revision ? savedNote.message : null;
@@ -62,6 +68,29 @@ export default function RevisePanel({ draft, role }: Props) {
     setSlides((current) =>
       current.map((slide, position) => (position === index ? { ...slide, ...patch } : slide)),
     );
+  }
+
+  async function inspectLatest() {
+    setLoadingLatest(true);
+    const res = await callAdmin<DraftDetail>(`api/v1/drafts/${draft.draft_id}`, role);
+    setLoadingLatest(false);
+    if (res.ok) {
+      setLatestDraft(res.data);
+    }
+  }
+
+  function applyLatestAndRefresh() {
+    preserveOnConflict.current = false;
+    if (latestDraft) {
+      setTitlesText((latestDraft.content.titles ?? []).join("\n"));
+      setBody(latestDraft.content.body ?? "");
+      setSlides(initialSlides(latestDraft));
+      setTagsText((latestDraft.content.tags ?? []).join("，"));
+    }
+    setConflict(false);
+    setError(null);
+    setLatestDraft(null);
+    router.refresh();
   }
 
   async function submit() {
@@ -103,121 +132,177 @@ export default function RevisePanel({ draft, role }: Props) {
     setBusy(false);
     if (!result.ok) {
       if (result.status === 409) {
+        preserveOnConflict.current = true;
         setConflict(true);
+        await inspectLatest();
       }
-      setError(`${result.message}（${result.code}）`);
+      setError(`${result.message}（${result.code}，HTTP ${result.status}）`);
       return;
     }
+    preserveOnConflict.current = false;
+    setLatestDraft(null);
     setSavedNote({
       revision: result.data.revision,
-      message: `已保存修订 r${result.data.revision}：旧审批已失效，需重新审核。`,
+      message: `已保存修订 r${result.data.revision}：旧审批自动失效，草稿回到待审，请由审核人重新批准。`,
     });
     router.refresh();
   }
 
   return (
-    <div className={styles.card}>
-      <h3 className={styles.sectionTitle}>修订（运营 operator）</h3>
-      <p className={styles.hint}>
-        保存后修订号 +1（r{draft.revision} → r{draft.revision + 1}），草稿回到待审、旧审批失效；claims 与
-        review 不可修改。
-      </p>
+    <div className="form-stack">
+      <div>
+        <h3 className="section-title" style={{ fontSize: 15 }}>
+          修订文案（仅运营 operator）
+        </h3>
+        <p className="hint" style={{ marginTop: 4 }}>
+          保存后修订号递增（r{draft.revision} → r{draft.revision + 1}），草稿回到待审且旧审批失效；
+          <code>claims</code> 与 <code>review</code> 受系统保护不可修改。
+        </p>
+      </div>
+
       {!isOperator ? (
-        <p className={styles.hint}>当前是审核人身份：切换到「运营 operator」后才能修订草稿。</p>
+        <div className="notice notice-info">
+          当前是审核人身份：请在上方角色栏切换至「运营 operator」后再编辑与保存修订。
+        </div>
       ) : null}
 
       {error ? (
-        <div className={styles.noticeErr} style={{ marginBottom: 10 }}>
-          {error}
+        <div className="notice notice-err" role="alert">
+          <div className="notice-row">
+            <span>{error}</span>
+            {conflict ? (
+              <div className="actions-row">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={inspectLatest}
+                  disabled={loadingLatest}
+                >
+                  {loadingLatest ? "拉取中…" : "拉取最新对比"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={applyLatestAndRefresh}
+                >
+                  采用新版并刷新
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           {conflict ? (
-            <>
-              {" "}
-              <button
-                type="button"
-                className={styles.buttonGhost}
-                onClick={() => router.refresh()}
-              >
-                刷新最新草稿
-              </button>
-            </>
+            <span className="small" style={{ color: "inherit" }}>
+              检测到并发修订冲突（409）：您在下方编辑的所有内容均已保留，可先对照服务端最新版合并后再提交。
+            </span>
+          ) : null}
+
+          {conflict && latestDraft ? (
+            <div className="conflict-compare">
+              <div className="conflict-col">
+                <div className="actions-row" style={{ gap: 6 }}>
+                  <span className="field-label">我的未保存草稿</span>
+                  <Badge tone="warn">基于 r{draft.revision}</Badge>
+                </div>
+                <pre className="conflict-pre">
+                  标题：{"\n"}
+                  {titlesText}
+                  {"\n\n"}正文：{"\n"}
+                  {body}
+                </pre>
+              </div>
+              <div className="conflict-col">
+                <div className="actions-row" style={{ gap: 6 }}>
+                  <span className="field-label">服务端最新草稿</span>
+                  <Badge tone="accent">r{latestDraft.revision}</Badge>
+                </div>
+                <pre className="conflict-pre">
+                  标题：{"\n"}
+                  {(latestDraft.content.titles ?? []).join("\n")}
+                  {"\n\n"}正文：{"\n"}
+                  {latestDraft.content.body ?? ""}
+                </pre>
+              </div>
+            </div>
           ) : null}
         </div>
       ) : null}
+
       {okMessage ? (
-        <div className={styles.noticeOk} style={{ marginBottom: 10 }}>
+        <div className="notice notice-ok" role="status">
           {okMessage}
         </div>
       ) : null}
 
-      <div className={styles.form}>
-        <label className={styles.field}>
-          <span className={styles.label}>标题候选（每行一个，1–5 个）</span>
-          <textarea
-            className={styles.textarea}
-            value={titlesText}
-            onChange={(event) => setTitlesText(event.target.value)}
-            disabled={!isOperator || busy}
-          />
-        </label>
+      <label className="field">
+        <span className="field-label">标题候选（每行一个，1–5 个）</span>
+        <textarea
+          className="textarea"
+          value={titlesText}
+          onChange={(event) => setTitlesText(event.target.value)}
+          disabled={!isOperator || busy}
+        />
+      </label>
 
-        <label className={styles.field}>
-          <span className={styles.label}>正文</span>
-          <textarea
-            className={styles.textarea}
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            disabled={!isOperator || busy}
-            style={{ minHeight: 140 }}
-          />
-        </label>
+      <label className="field">
+        <span className="field-label">笔记正文</span>
+        <textarea
+          className="textarea"
+          style={{ minHeight: 120 }}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          disabled={!isOperator || busy}
+        />
+      </label>
 
-        <div className={styles.row}>
-          {slides.map((slide, position) => (
-            <div key={position} className={styles.field}>
-              <label className={styles.field}>
-                <span className={styles.label}>第 {position + 1} 页 · 小标题</span>
-                <input
-                  className={styles.input}
-                  value={slide.heading}
-                  onChange={(event) => updateSlide(position, { heading: event.target.value })}
-                  disabled={!isOperator || busy}
-                  maxLength={200}
-                />
-              </label>
-              <label className={styles.field}>
-                <span className={styles.label}>第 {position + 1} 页 · 文案</span>
-                <textarea
-                  className={styles.textarea}
-                  value={slide.text}
-                  onChange={(event) => updateSlide(position, { text: event.target.value })}
-                  disabled={!isOperator || busy}
-                  maxLength={5000}
-                />
-              </label>
-            </div>
-          ))}
-        </div>
+      <div className="form-grid-2">
+        {slides.map((slide, position) => (
+          <div key={position} className="card-warm card-compact form-stack" style={{ gap: 8 }}>
+            <strong className="small tabular">第 {position + 1} 页图卡</strong>
+            <label className="field">
+              <span className="field-label">小标题</span>
+              <input
+                className="input"
+                value={slide.heading}
+                onChange={(event) => updateSlide(position, { heading: event.target.value })}
+                disabled={!isOperator || busy}
+                maxLength={200}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">卡片正文</span>
+              <textarea
+                className="textarea"
+                style={{ minHeight: 76 }}
+                value={slide.text}
+                onChange={(event) => updateSlide(position, { text: event.target.value })}
+                disabled={!isOperator || busy}
+                maxLength={5000}
+              />
+            </label>
+          </div>
+        ))}
+      </div>
 
-        <label className={styles.field}>
-          <span className={styles.label}>标签（逗号分隔）</span>
-          <input
-            className={styles.input}
-            value={tagsText}
-            onChange={(event) => setTagsText(event.target.value)}
-            disabled={!isOperator || busy}
-          />
-        </label>
+      <label className="field">
+        <span className="field-label">标签（中英文逗号分隔）</span>
+        <input
+          className="input"
+          value={tagsText}
+          onChange={(event) => setTagsText(event.target.value)}
+          disabled={!isOperator || busy}
+        />
+      </label>
 
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.buttonPrimary}
-            onClick={submit}
-            disabled={!isOperator || busy}
-          >
-            {busy ? "保存中…" : `保存修订（r${draft.revision} → r${draft.revision + 1}）`}
-          </button>
-        </div>
+      <div className="actions-row">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={submit}
+          disabled={!isOperator || busy}
+        >
+          {busy ? "保存中…" : `保存修订（r${draft.revision} → r${draft.revision + 1}）`}
+        </button>
       </div>
     </div>
   );

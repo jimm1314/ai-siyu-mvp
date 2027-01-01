@@ -1,24 +1,17 @@
 import Link from "next/link";
 
-import { loadDrafts, type DraftSummary } from "@/lib/admin";
-
-import styles from "./review.module.css";
+import { Badge } from "@/components/Badge";
+import { loadCatalog, loadDrafts, loadPublications, type PublicationDetail } from "@/lib/admin";
+import {
+  DRAFT_STATUS_META,
+  PUBLICATION_STATUS_META,
+  formatTime,
+  shortId,
+} from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "审核工作台 · 运营管理台" };
-
-const STATUS_LABELS: Record<string, string> = {
-  draft: "待审",
-  approved: "已通过",
-  rejected: "已驳回",
-};
-
-const STATUS_CLASS: Record<string, string> = {
-  draft: styles.badgeDraft,
-  approved: styles.badgeApproved,
-  rejected: styles.badgeRejected,
-};
+export const metadata = { title: "审核与发布队列" };
 
 const FILTERS = [
   { key: "all", label: "全部" },
@@ -29,76 +22,6 @@ const FILTERS = [
 
 type FilterKey = (typeof FILTERS)[number]["key"];
 
-function formatTime(value: string | null): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
-}
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span className={STATUS_CLASS[status] ?? styles.badgeNeutral}>
-      {STATUS_LABELS[status] ?? status}
-    </span>
-  );
-}
-
-function DraftTable({ items }: { items: DraftSummary[] }) {
-  if (items.length === 0) {
-    return (
-      <div className={styles.card}>
-        <p className={styles.hint}>
-          暂无草稿。运营在生成任务产出草稿后，待审草稿会出现在这里；也可以切换筛选条件查看其它状态。
-        </p>
-      </div>
-    );
-  }
-  return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th>标题</th>
-          <th>状态</th>
-          <th>修订</th>
-          <th>批准修订</th>
-          <th>告警</th>
-          <th>创建时间</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.draft_id}>
-            <td>
-              <div>{item.title || "（无标题）"}</div>
-              <div>
-                <span className={styles.mono}>{item.draft_id.slice(0, 8)}</span>
-              </div>
-            </td>
-            <td>
-              <StatusBadge status={item.status} />
-            </td>
-            <td>r{item.revision}</td>
-            <td>{item.approved_revision === null ? "—" : `r${item.approved_revision}`}</td>
-            <td>{item.warnings.length > 0 ? `${item.warnings.length} 条` : "—"}</td>
-            <td>{formatTime(item.created_at)}</td>
-            <td>
-              <Link className={styles.navLink} href={`/review/${item.draft_id}`}>
-                查看与审核 →
-              </Link>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 export default async function ReviewQueuePage({
   searchParams,
 }: {
@@ -108,71 +31,173 @@ export default async function ReviewQueuePage({
   const activeFilter: FilterKey = FILTERS.some((entry) => entry.key === status)
     ? (status as FilterKey)
     : "all";
-  const result = await loadDrafts();
+
+  const [draftsRes, catalog, pubsRes] = await Promise.all([
+    loadDrafts(),
+    loadCatalog(),
+    loadPublications({ limit: 100 }),
+  ]);
+
+  const latestPubByDraft = new Map<string, PublicationDetail>();
+  if (pubsRes.ok) {
+    for (const pub of pubsRes.data.items) {
+      if (!latestPubByDraft.has(pub.draft_id)) {
+        latestPubByDraft.set(pub.draft_id, pub);
+      }
+    }
+  }
+
+  const allItems = draftsRes.ok ? draftsRes.data.items : [];
+  const filteredItems =
+    activeFilter === "all" ? allItems : allItems.filter((item) => item.status === activeFilter);
 
   return (
-    <main className={styles.page}>
-      <div className={styles.banner}>
-        本地模拟环境 · 真实发布与真实收款保持关闭 · 不发送外部消息
-      </div>
-
-      <div className={styles.head}>
+    <>
+      <header className="page-head">
         <div>
-          <h1 className={styles.title}>审核工作台</h1>
-          <p className={styles.sub}>
-            M04 内容审核：逐页预览、批准/驳回、修订（旧审批失效）、发布包导出、回填与指标导入。
+          <p className="page-eyebrow">Step 04 · Human Review & Publishing</p>
+          <h1 className="page-title">审核与发布工作台</h1>
+          <p className="page-sub">
+            审核人（reviewer）逐页校验来源并批准/驳回修订；运营（operator）修订文案、导出含 4 张中文图卡的 ZIP 发布包并完成 T06 回填核对。
           </p>
         </div>
-        <nav className={styles.nav}>
-          <Link className={styles.navLink} href="/">
-            运营工作台
+        <div className="page-actions">
+          <Link href="/runs" className="btn btn-ghost">
+            发起新生成任务
           </Link>
-          <Link className={styles.navLink} href="/metrics">
-            指标导入与汇总
+          <Link href="/metrics" className="btn btn-ghost">
+            转化复盘 →
           </Link>
-        </nav>
-      </div>
+        </div>
+      </header>
 
-      {!result.ok ? (
-        <section className={styles.section}>
-          <div className={styles.noticeErr}>
-            无法读取草稿列表：{result.message}（<span className={styles.mono}>{result.code}</span>，HTTP{" "}
-            {result.status}）。请确认 api 服务已启动且迁移已执行。
-          </div>
-        </section>
+      {!draftsRes.ok ? (
+        <div className="notice notice-err" role="alert">
+          无法读取草稿列表：{draftsRes.message}（<span className="mono">{draftsRes.code}</span>，HTTP{" "}
+          {draftsRes.status}）。请确认 api 服务已启动且迁移已执行。
+        </div>
       ) : (
-        <section className={styles.section}>
-          <div className={styles.sectionHead}>
-            <h2 className={styles.sectionTitle}>待审队列</h2>
-            <div className={styles.filters}>
+        <section className="form-stack" aria-labelledby="queue-title">
+          <div className="filter-bar">
+            <div>
+              <h2 id="queue-title" className="section-title">
+                草稿队列（<span className="tabular">{filteredItems.length}</span>）
+              </h2>
+              <p className="section-sub">
+                共 {allItems.length} 份草稿，时间均为北京时间；点击任意草稿进入 3:4 图文审核与图卡导出台。
+              </p>
+            </div>
+            <div className="filter-pills" role="navigation" aria-label="草稿状态筛选">
               {FILTERS.map((filter) => {
                 const count =
                   filter.key === "all"
-                    ? result.data.items.length
-                    : result.data.items.filter((item) => item.status === filter.key).length;
-                const className =
-                  filter.key === activeFilter ? styles.filterActive : styles.filter;
+                    ? allItems.length
+                    : allItems.filter((item) => item.status === filter.key).length;
                 const href = filter.key === "all" ? "/review" : `/review?status=${filter.key}`;
                 return (
-                  <Link key={filter.key} className={className} href={href}>
-                    {filter.label}（{count}）
+                  <Link
+                    key={filter.key}
+                    href={href}
+                    className={filter.key === activeFilter ? "pill pill-active" : "pill"}
+                  >
+                    {filter.label}
+                    <span className="tabular">({count})</span>
                   </Link>
                 );
               })}
             </div>
           </div>
-          <p className={styles.hint}>
-            共 {result.data.items.length} 份草稿，时间均为北京时间。审核人（reviewer）批准或驳回，运营（operator）修订与导出。
-          </p>
-          <DraftTable
-            items={
-              activeFilter === "all"
-                ? result.data.items
-                : result.data.items.filter((item) => item.status === activeFilter)
-            }
-          />
+
+          {filteredItems.length === 0 ? (
+            <div className="empty-box">
+              <p className="empty-box-title">当前筛选下暂无草稿</p>
+              <span>
+                前往「生成任务」发起 dry_run 产出草稿后，待审内容会自动进入此队列。
+              </span>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>草稿标题与商品版本</th>
+                    <th>审核状态</th>
+                    <th>修订 / 批准</th>
+                    <th>告警</th>
+                    <th>最新发布包</th>
+                    <th>创建时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.map((item) => {
+                    const statusMeta = DRAFT_STATUS_META[item.status] ?? {
+                      label: item.status,
+                      tone: "muted" as const,
+                    };
+                    const entry = catalog.get(item.product_version_id);
+                    const latestPub = latestPubByDraft.get(item.draft_id);
+                    const pubMeta = latestPub
+                      ? (PUBLICATION_STATUS_META[latestPub.status] ?? {
+                          label: latestPub.status,
+                          tone: "muted" as const,
+                        })
+                      : null;
+
+                    return (
+                      <tr key={item.draft_id}>
+                        <td>
+                          <div className="cell-title">{item.title || "（无标题）"}</div>
+                          <div className="cell-meta">
+                            <span className="mono">{shortId(item.draft_id)}</span>
+                            {entry ? ` · ${entry.productTitle} v${entry.versionRevision}` : ""}
+                          </div>
+                        </td>
+                        <td>
+                          <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                        </td>
+                        <td className="tabular">
+                          r{item.revision} /{" "}
+                          {item.approved_revision === null ? "—" : `r${item.approved_revision}`}
+                        </td>
+                        <td>
+                          {item.warnings.length > 0 ? (
+                            <Badge tone="warn">{item.warnings.length} 条告警</Badge>
+                          ) : (
+                            <span className="small">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {latestPub && pubMeta ? (
+                            <div>
+                              <Badge tone={pubMeta.tone}>{pubMeta.label}</Badge>
+                              <div className="cell-meta">
+                                {latestPub.channel} · {latestPub.account_alias} (r
+                                {latestPub.draft_revision})
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="small">未导出</span>
+                          )}
+                        </td>
+                        <td className="small tabular">{formatTime(item.created_at)}</td>
+                        <td>
+                          <Link
+                            href={`/review/${item.draft_id}`}
+                            className="btn btn-sm btn-primary"
+                          >
+                            进入工作台 →
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
-    </main>
+    </>
   );
 }

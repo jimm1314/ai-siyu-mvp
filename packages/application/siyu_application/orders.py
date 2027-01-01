@@ -26,9 +26,12 @@ def mask_buyer_id(buyer_id: str) -> str:
 
 
 def _require_order_read(principal: Principal) -> None:
-    if not (principal.can(Permission.ORDER_READ_MASKED) or principal.can(Permission.DRAFT_EDIT)):
-        raise forbidden("需要订单脱敏读取或草稿编辑权限")
-
+    if not (
+        principal.can(Permission.ORDER_READ_MASKED)
+        or principal.can(Permission.DRAFT_EDIT)
+        or principal.can(Permission.RECONCILIATION_READ)
+    ):
+        raise forbidden("需要订单脱敏读取、对账或草稿编辑权限")
 
 def _order_create_payload(order: Order, *, deduplicated: bool) -> dict:
     return {
@@ -250,6 +253,62 @@ def get_order_detail(session: Session, principal: Principal, order_id: uuid.UUID
         ],
     }
 
+
+
+def list_orders(
+    session: Session,
+    principal: Principal,
+    *,
+    status: str | None = None,
+    q: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    """脱敏订单列表：按创建时间倒序，支持状态与订单号/外部订单号搜索（不按 buyer 明文反查）。"""
+    _require_order_read(principal)
+    stmt = select(Order).where(Order.workspace_id == principal.workspace_id)
+    if status:
+        stmt = stmt.where(Order.status == status.strip())
+    stmt = stmt.order_by(Order.created_at.desc(), Order.id).limit(max(1, min(limit, 200)))
+    orders = session.scalars(stmt).all()
+    keyword = (q or "").strip().lower()
+    if keyword:
+        orders = [
+            order
+            for order in orders
+            if keyword in str(order.id).lower() or keyword in order.external_order_id.lower()
+        ]
+    if not orders:
+        return []
+    order_ids = [order.id for order in orders]
+    entitlements = session.scalars(
+        select(Entitlement).where(
+            Entitlement.workspace_id == principal.workspace_id,
+            Entitlement.order_id.in_(order_ids),
+        )
+    ).all()
+    ent_by_order: dict[uuid.UUID, list[Entitlement]] = {}
+    for ent in entitlements:
+        ent_by_order.setdefault(ent.order_id, []).append(ent)
+    return [
+        {
+            "order_id": str(order.id),
+            "external_order_id": order.external_order_id,
+            "channel": order.channel,
+            "merchant_id": order.merchant_id,
+            "status": order.status,
+            "delivery_status": order.delivery_status,
+            "amount_fen": order.amount_fen,
+            "currency": order.currency,
+            "product_version_id": str(order.product_version_id),
+            "buyer_id": mask_buyer_id(order.buyer_id),
+            "entitlement_count": len(ent_by_order.get(order.id, [])),
+            "active_entitlement_count": sum(
+                1 for ent in ent_by_order.get(order.id, []) if ent.status == "active"
+            ),
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+        }
+        for order in orders
+    ]
 
 def revoke_order_entitlements(
     session: Session, *, order: Order, actor_id: uuid.UUID | None, trace_id: str

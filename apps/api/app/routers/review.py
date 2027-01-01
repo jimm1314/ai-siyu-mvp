@@ -1,4 +1,4 @@
-"""内容审核路由：草稿详情、审核批准/驳回、修订。写请求必须带 Idempotency-Key。"""
+"""内容审核路由：草稿列表与详情、审核批准/驳回、修订。写请求必须带 Idempotency-Key。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from siyu_application.idempotency import request_fingerprint
 from siyu_application.identity import Principal
-from siyu_application.review import get_draft, review_draft, revise_draft
+from siyu_application.review import get_draft, list_drafts, review_draft, revise_draft
 
 from ..deps import get_principal, get_session, get_trace_id
 
@@ -115,6 +115,16 @@ def post_draft_revise(
     )
     session.commit()
     return JSONResponse(status_code=status, content={"trace_id": trace_id, **payload})
+
+
+@router.get("/drafts")
+def get_draft_list(
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(get_session),
+    trace_id: str = Depends(get_trace_id),
+) -> dict:
+    """待审队列：操作员或审核人可见的草稿摘要列表（工作空间内）。"""
+    return {"trace_id": trace_id, "items": list_drafts(session, principal)}
 
 
 @router.get("/drafts/{draft_id}")

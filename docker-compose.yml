@@ -53,6 +53,8 @@ services:
     build: ./apps/web
     environment:
       API_BASE_URL: http://api:8000
+      # 仅本地演示：Next.js 服务端代理买家测试页请求时使用的演示令牌
+      API_TOKEN: ${WEB_API_TOKEN:-local-demo-operator-token}
       NEXT_PUBLIC_APP_ENV: ${APP_ENV:-local}
     depends_on:
       api:

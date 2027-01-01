@@ -42,6 +42,23 @@ def _draft_dict(draft: Draft) -> dict:
     }
 
 
+def _draft_summary(draft: Draft) -> dict:
+    """列表用摘要：不返回整份 content，只带首标题与告警，避免队列接口过重。"""
+    content = draft.content or {}
+    titles = content.get("titles") or []
+    return {
+        "draft_id": str(draft.id),
+        "run_id": str(draft.run_id),
+        "product_version_id": str(draft.product_version_id),
+        "revision": draft.revision,
+        "status": draft.status,
+        "approved_revision": draft.approved_revision,
+        "title": str(titles[0]) if titles else "",
+        "warnings": draft.warnings or [],
+        "created_at": draft.created_at.isoformat() if draft.created_at else None,
+    }
+
+
 def _load_draft(session: Session, principal: Principal, draft_id: uuid.UUID) -> Draft:
     draft = session.scalar(
         select(Draft).where(Draft.id == draft_id, Draft.workspace_id == principal.workspace_id)
@@ -125,6 +142,18 @@ def get_draft(session: Session, principal: Principal, draft_id: uuid.UUID) -> di
         raise forbidden("当前角色无权查看草稿")
     draft = _load_draft(session, principal, draft_id)
     return _draft_dict(draft)
+
+
+def list_drafts(session: Session, principal: Principal) -> list[dict]:
+    """待审队列：工作空间内全部草稿按创建时间倒序；操作员或审核人可见，其他角色 403。"""
+    if not (principal.can(Permission.DRAFT_EDIT) or principal.can(Permission.REVIEW_APPROVE)):
+        raise forbidden("当前角色无权查看草稿")
+    drafts = session.scalars(
+        select(Draft)
+        .where(Draft.workspace_id == principal.workspace_id)
+        .order_by(Draft.created_at.desc(), Draft.id)
+    ).all()
+    return [_draft_summary(draft) for draft in drafts]
 
 
 def review_draft(

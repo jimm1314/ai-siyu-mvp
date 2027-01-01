@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { fetchReady, type ComponentStatus } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +55,11 @@ export default async function Page() {
         {report ? ` trace_id ${report.trace_id}` : " 无法连接后端 /health/ready"}
       </p>
 
+      <p className="sub">
+        前端入口：<Link href="/buyer">买家测试页（模拟店铺）→</Link> ·{" "}
+        <Link href="/review">审核工作台 →</Link> · <Link href="/metrics">指标与汇总 →</Link>
+      </p>
+
       <div className="grid">
         {["database", "migrations", "storage", "worker"].map((name) => (
           <StatusCard key={name} name={name} component={report?.components[name]} />
@@ -90,8 +97,9 @@ export default async function Page() {
         <h1>里程碑</h1>
         <p className="sub">
           已完成：M01 基础服务 · M02 商品版本（上传、解析、授权拦截）· M03 生成任务（四角色 mock
-          适配器、jobs 租约、重试与预算）。进行中：M04 内容审核 → M05 模拟交易 → M06
-          联调与放行。接口文档见 <code>/docs</code>。
+          适配器、jobs 租约、重试与预算）· M04 内容审核（审批、修订、发布包、指标隔离）· M05
+          模拟交易（下单、支付去重、退款、授权下载）。进行中：M06 联调与放行。接口文档见{" "}
+          <code>/docs</code>。
         </p>
       </section>
     </main>

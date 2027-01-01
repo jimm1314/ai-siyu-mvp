@@ -23,6 +23,8 @@ parent: goal-and-requirements
 - **幂等**：写请求带 `Idempotency-Key`；同工作空间同路由同键同请求体返回原结果，同键不同参返回 409。
 - **文件**：先写临时对象并校验摘要再引用正式对象；开发期私有目录，试运营私有 OSS。
 - **本地示例与正式系统分离**：starter 放 `examples/local-demo/`，独立依赖与 SQLite，正式系统不依赖其数据或模块。
+- **买家测试页取数**：浏览器只访问同源 `/gateway/*`，由 Next.js Route Handler 注入本地演示令牌（`API_TOKEN`，默认 operator）转发 FastAPI，只放行商品/版本/测试下单/测试支付/订单/交付/下载 7 类路径。路径避开 `/api/*`：`next.config.ts` 的 `/api/:path*` 重写在动态路由之前匹配，且重写目标在构建期固定。
+- **运营审核工作台取数**：`/review`（待审队列）、`/review/[draftId]`（逐页预览、审核、修订、发布回填）、`/metrics`（指标导入与汇总）。浏览器写操作走同源 `/review-gateway/*`，由 Route Handler 按 `x-demo-role`（operator / reviewer）注入对应演示令牌并转发 FastAPI，只在 `NEXT_PUBLIC_APP_ENV=local|test` 生效；白名单仅放行 drafts / review / revise / publications / metrics 与只读商品接口。待审队列依赖只读接口 `GET /api/v1/drafts`（operator 或 reviewer 可见，跨工作空间不可见）。
 
 ## 数据模型边界
 

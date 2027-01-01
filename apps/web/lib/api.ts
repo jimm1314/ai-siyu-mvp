@@ -1,5 +1,8 @@
 // 统一调用后端：失败时把 trace_id 带回界面，不吞错误。
-const API_BASE = process.env.API_BASE_URL ?? "http://localhost:8000";
+export const API_BASE = process.env.API_BASE_URL ?? "http://localhost:8000";
+
+// 仅本地演示：Next.js 服务端代浏览器调用 API 时使用的演示令牌（非 local 环境启动自检会拒绝）。
+export const DEMO_TOKEN = process.env.API_TOKEN ?? "local-demo-operator-token";
 
 export type ComponentStatus = {
   status: "ok" | "error" | "stale" | "missing" | string;
